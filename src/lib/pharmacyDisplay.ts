@@ -162,6 +162,25 @@ export function formatMrpLabel(mrp: number | null | undefined): string | null {
   return `MRP up to ₹${formatted} (check the printed pack)`;
 }
 
+/**
+ * Formats a medicine heading without repeating the strength when it already
+ * appears inside medicine_name (e.g. avoids "Paracetamol 500 mg 500 mg").
+ */
+export function formatMedicineHeading(
+  medicineName: string,
+  strength: string | null | undefined
+): string {
+  const name = (medicineName ?? '').trim();
+  const str = (strength ?? '').trim();
+  if (!str) return name;
+  if (!name) return str;
+  const compact = (value: string) => value.toLowerCase().replace(/\s+/g, '');
+  if (compact(name).includes(compact(str))) {
+    return name;
+  }
+  return `${name} ${str}`;
+}
+
 export function isValidQrCode(code: string | null | undefined): boolean {
   if (!code) return false;
   return /^[a-zA-Z0-9_-]{6,64}$/.test(code.trim());

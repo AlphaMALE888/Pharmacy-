@@ -70,6 +70,20 @@ import { registerMedicineScanRoutes } from './medicineScanRoutes';
 import { registerDetailsRoutes } from './detailsRoutes';
 import { registerQrAndPriceListRoutes } from './qrAndPriceListRoutes';
 import { registerPriceListImportRoutes } from './priceListImportRoutes';
+import { createSlidingWindowRateLimiter, getClientIpKey } from './rateLimiter';
+
+const loginIpLimiter = createSlidingWindowRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000, // 10 attempts / 15 min per IP
+});
+const loginEmailLimiter = createSlidingWindowRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000, // 10 attempts / 15 min per email
+});
+const publicEndpointLimiter = createSlidingWindowRateLimiter({
+  limit: 120,
+  windowMs: 60 * 1000, // 120 req / min per IP
+});
 
 export function createApiRouter(): Router {
   const router = Router();
@@ -79,6 +93,19 @@ export function createApiRouter(): Router {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  // Abuse protection for public directory, QR lookup, download, and media endpoints
+  router.use(['/public', '/media'], (req, res, next) => {
+    const decision = publicEndpointLimiter.check(getClientIpKey(req));
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      res.status(429).json({
+        error: 'Too many requests. Please wait a moment and try again.',
+      });
+      return;
+    }
     next();
   });
 
@@ -193,8 +220,25 @@ export function createApiRouter(): Router {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
+    const ipLimit = loginIpLimiter.check(`ip:${getClientIpKey(req)}`);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      res.status(429).json({
+        error: 'Too many sign-in attempts from this network. Please wait and try again.',
+      });
+      return;
+    }
+
     if (!email || !email.includes('@') || email.length > 200) {
       res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    const emailLimit = loginEmailLimiter.check(`email:${email}`);
+    if (!emailLimit.allowed) {
+      res.setHeader('Retry-After', String(emailLimit.retryAfterSeconds));
+      res.status(429).json({
+        error: 'Too many sign-in attempts for this account. Please wait and try again.',
+      });
       return;
     }
     if (!password || password.length > 512) {

@@ -31,8 +31,18 @@ import {
   PriceListExtractionError,
   extractMedicinesFromPriceListBuffer,
 } from './priceListExtractor';
+import { createSlidingWindowRateLimiter } from './rateLimiter';
 import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers';
 import { getSupabaseAdminClient } from './supabase';
+
+const extractUserBurstLimiter = createSlidingWindowRateLimiter({
+  limit: 5,
+  windowMs: 60 * 1000, // 5 extractions / min per user
+});
+const extractPharmacyDailyLimiter = createSlidingWindowRateLimiter({
+  limit: 30,
+  windowMs: 24 * 60 * 60 * 1000, // 30 extractions / day per pharmacy (in-memory)
+});
 
 const PRICE_LIST_BUCKET = 'price-list-docs';
 
@@ -359,6 +369,24 @@ export function registerPriceListImportRoutes(router: Router): void {
       const pharmacyId = req.params.pharmacyId!;
       const priceListId = req.params.id!;
       const actor = req.actor!;
+      const burstCheck = extractUserBurstLimiter.check(actor.userId);
+      if (!burstCheck.allowed) {
+        res.setHeader('Retry-After', String(burstCheck.retryAfterSeconds));
+        res.status(429).json({
+          error: `Too many price-list extractions in a short time. Wait ${burstCheck.retryAfterSeconds}s and try again.`,
+          code: 'extract_rate_limit',
+        });
+        return;
+      }
+      const dailyCheck = extractPharmacyDailyLimiter.check(pharmacyId);
+      if (!dailyCheck.allowed) {
+        res.setHeader('Retry-After', String(dailyCheck.retryAfterSeconds));
+        res.status(429).json({
+          error: 'Daily price-list extraction limit reached for this pharmacy (30/day). Try again later.',
+          code: 'extract_daily_limit',
+        });
+        return;
+      }
       const admin = getSupabaseAdminClient();
       if (!admin) {
         res.status(503).json({ error: 'Storage service is not configured.' });
@@ -583,6 +611,24 @@ export function registerPriceListImportRoutes(router: Router): void {
       const pharmacyId = req.params.pharmacyId!;
       const priceListId = req.params.id!;
       const actor = req.actor!;
+      const burstCheck = extractUserBurstLimiter.check(actor.userId);
+      if (!burstCheck.allowed) {
+        res.setHeader('Retry-After', String(burstCheck.retryAfterSeconds));
+        res.status(429).json({
+          error: `Too many price-list extractions in a short time. Wait ${burstCheck.retryAfterSeconds}s and try again.`,
+          code: 'extract_rate_limit',
+        });
+        return;
+      }
+      const dailyCheck = extractPharmacyDailyLimiter.check(pharmacyId);
+      if (!dailyCheck.allowed) {
+        res.setHeader('Retry-After', String(dailyCheck.retryAfterSeconds));
+        res.status(429).json({
+          error: 'Daily price-list extraction limit reached for this pharmacy (30/day). Try again later.',
+          code: 'extract_daily_limit',
+        });
+        return;
+      }
       const admin = getSupabaseAdminClient();
       if (!admin) {
         res.status(503).json({ error: 'Database is not configured.' });

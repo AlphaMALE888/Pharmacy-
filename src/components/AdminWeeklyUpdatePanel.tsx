@@ -7,6 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { ApiError, apiRequest, formatAvailabilityLabel, formatDateTimeIst } from '../lib/api';
+import { formatMedicineHeading } from '../lib/pharmacyDisplay';
 import type { StockUpdatePreviewResponse, WeeklyDiffEntry } from '../types/portal';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -136,8 +137,7 @@ export function AdminWeeklyUpdatePanel({
             <li key={`${entry.kind}-${entry.medicineId}`} className="px-3.5 py-3 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-[#17211C]">
-                  {entry.medicineName}
-                  {entry.strength ? ` · ${entry.strength}` : ''}
+                  {formatMedicineHeading(entry.medicineName, entry.strength)}
                 </span>
                 {entry.kind === 'added' && entry.afterStatus && (
                   <span className="font-medium text-[#14532D]">

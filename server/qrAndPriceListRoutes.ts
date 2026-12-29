@@ -541,6 +541,235 @@ export function registerQrAndPriceListRoutes(router: Router): void {
   );
 
   // ---------------------------------------------------------------------------
+  // Price lists: direct-to-Storage signed upload flow (supports up to 10 MB
+  // even behind Vercel's 4.5 MB serverless request body limit).
+  // Step 1: issue a signed upload URL for a server-generated UUID path.
+  // Step 2: verify real bytes/magic header/size from Storage before saving DB row.
+  // ---------------------------------------------------------------------------
+  router.post(
+    '/admin/pharmacies/:pharmacyId/price-lists/:id/file/upload-url',
+    requireAuthenticatedActor,
+    requireValidPharmacyAndCapability('price_list:draft'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const pharmacyId = req.params.pharmacyId!;
+      const id = req.params.id ?? '';
+      if (!isValidUuid(id)) {
+        res.status(400).json({ error: 'Invalid price list identifier.' });
+        return;
+      }
+      const admin = getSupabaseAdminClient();
+      if (!admin) {
+        res.status(503).json({ error: 'Storage service is not configured.' });
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const fileName = sanitizeDisplayFileName(
+        typeof body.fileName === 'string' ? body.fileName : ''
+      );
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+      const sizeBytes = typeof body.sizeBytes === 'number' ? body.sizeBytes : NaN;
+
+      if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_PRICE_LIST_BYTES) {
+        res.status(400).json({ error: 'File must be between 1 byte and 10 MB.' });
+        return;
+      }
+
+      const allowedExts: Record<string, 'pdf' | 'csv' | 'xlsx' | 'xls'> = {
+        'application/pdf': 'pdf',
+        'text/csv': 'csv',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+        'application/vnd.ms-excel': 'xls',
+      };
+      const lowerName = fileName.toLowerCase();
+      const ext =
+        allowedExts[mimeType] ??
+        (lowerName.endsWith('.pdf')
+          ? 'pdf'
+          : lowerName.endsWith('.csv')
+            ? 'csv'
+            : lowerName.endsWith('.xlsx')
+              ? 'xlsx'
+              : lowerName.endsWith('.xls')
+                ? 'xls'
+                : null);
+
+      if (!ext) {
+        res.status(400).json({
+          error: 'Only PDF, XLSX, XLS, or CSV files are allowed.',
+        });
+        return;
+      }
+
+      const { data: existing, error: fetchError } = await admin
+        .from('price_lists')
+        .select('id')
+        .eq('id', id)
+        .eq('pharmacy_id', pharmacyId)
+        .maybeSingle<{ id: string }>();
+
+      if (fetchError || !existing) {
+        res.status(fetchError ? 500 : 404).json({
+          error: fetchError ? 'Could not verify price list record.' : 'Price list not found.',
+        });
+        return;
+      }
+
+      const objectPath = `${pharmacyId}/${crypto.randomUUID()}.${ext}`;
+      const { data: signed, error: signErr } = await admin.storage
+        .from(PRICE_LIST_BUCKET)
+        .createSignedUploadUrl(objectPath);
+
+      if (signErr || !signed?.signedUrl) {
+        logRouteFailure('POST /price-lists/:id/file/upload-url', 'create_signed_upload_url', signErr);
+        res.status(500).json({ error: 'Could not prepare secure upload link.' });
+        return;
+      }
+
+      res.json({
+        path: objectPath,
+        signedUrl: signed.signedUrl,
+        token: signed.token,
+        displayFileName: fileName,
+      });
+    }
+  );
+
+  router.post(
+    '/admin/pharmacies/:pharmacyId/price-lists/:id/file/confirm',
+    requireAuthenticatedActor,
+    requireValidPharmacyAndCapability('price_list:draft'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const pharmacyId = req.params.pharmacyId!;
+      const id = req.params.id ?? '';
+      if (!isValidUuid(id)) {
+        res.status(400).json({ error: 'Invalid price list identifier.' });
+        return;
+      }
+      const actor = req.actor!;
+      const admin = getSupabaseAdminClient();
+      if (!admin) {
+        res.status(503).json({ error: 'Storage service is not configured.' });
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const objectPath = typeof body.path === 'string' ? body.path.trim() : '';
+      const displayFileName = sanitizeDisplayFileName(
+        typeof body.fileName === 'string' ? body.fileName : ''
+      );
+      const declaredMime = typeof body.mimeType === 'string' ? body.mimeType : '';
+
+      const pathCheck = validateTenantStoragePath(PRICE_LIST_BUCKET, pharmacyId, objectPath, {
+        isPublicRequest: false,
+      });
+      if (!pathCheck.valid) {
+        res.status(400).json({ error: pathCheck.reason ?? 'Invalid upload path.' });
+        return;
+      }
+
+      const { data: existing, error: fetchError } = await admin
+        .from('price_lists')
+        .select(PRICE_LIST_SELECT)
+        .eq('id', id)
+        .eq('pharmacy_id', pharmacyId)
+        .maybeSingle<PriceListDbRow>();
+
+      if (fetchError || !existing) {
+        await admin.storage.from(PRICE_LIST_BUCKET).remove([objectPath]).catch(() => undefined);
+        res.status(fetchError ? 500 : 404).json({
+          error: fetchError ? 'Could not verify price list record.' : 'Price list not found.',
+        });
+        return;
+      }
+
+      const { data: blob, error: dlErr } = await admin.storage
+        .from(PRICE_LIST_BUCKET)
+        .download(objectPath);
+
+      if (dlErr || !blob) {
+        res.status(400).json({ error: 'Uploaded file could not be verified in private storage.' });
+        return;
+      }
+
+      const fileBuffer = Buffer.from(await blob.arrayBuffer());
+      if (fileBuffer.length === 0 || fileBuffer.length > MAX_PRICE_LIST_BYTES) {
+        await admin.storage.from(PRICE_LIST_BUCKET).remove([objectPath]).catch(() => undefined);
+        res.status(400).json({ error: 'File must be between 1 byte and 10 MB.' });
+        return;
+      }
+
+      const detectedMime = detectPriceListMimeType(fileBuffer, declaredMime, displayFileName);
+      if (!detectedMime) {
+        await admin.storage.from(PRICE_LIST_BUCKET).remove([objectPath]).catch(() => undefined);
+        res.status(400).json({
+          error:
+            'Only genuine PDF, XLSX, XLS, or CSV files are allowed. HTML, SVG, scripts, and disguised files are rejected.',
+        });
+        return;
+      }
+
+      const { data: updated, error: updateError } = await admin
+        .from('price_lists')
+        .update({
+          file_path: objectPath,
+          file_original_name: displayFileName,
+          file_mime_type: detectedMime,
+          file_size_bytes: fileBuffer.length,
+        })
+        .eq('id', id)
+        .eq('pharmacy_id', pharmacyId)
+        .select(PRICE_LIST_SELECT)
+        .single<PriceListDbRow>();
+
+      if (updateError || !updated) {
+        await admin.storage.from(PRICE_LIST_BUCKET).remove([objectPath]).catch(() => undefined);
+        logRouteFailure('POST /price-lists/:id/file/confirm', 'db_update', updateError);
+        res.status(500).json({
+          error: sanitizeSupabaseErrorMessage(updateError, 'Failed to save uploaded document metadata.'),
+        });
+        return;
+      }
+
+      if (existing.file_path && existing.file_path !== objectPath) {
+        const oldCheck = validateTenantStoragePath(PRICE_LIST_BUCKET, pharmacyId, existing.file_path, {
+          isPublicRequest: false,
+        });
+        if (oldCheck.valid) {
+          await admin.storage.from(PRICE_LIST_BUCKET).remove([existing.file_path]).catch(() => undefined);
+        }
+      }
+
+      await admin.from('activity_logs').insert({
+        pharmacy_id: pharmacyId,
+        user_id: actor.userId,
+        action: 'price_list_file_uploaded',
+        entity_type: 'price_list',
+        entity_id: id,
+        before_data: {
+          file_original_name: existing.file_original_name,
+          file_mime_type: existing.file_mime_type,
+        },
+        after_data: {
+          file_original_name: updated.file_original_name,
+          file_mime_type: updated.file_mime_type,
+          file_size_bytes: updated.file_size_bytes,
+          upload_mode: 'signed_direct',
+        },
+      });
+
+      const names = await resolveProfileNames(admin, [
+        updated.published_by,
+        updated.premises_confirmed_by,
+      ]);
+
+      res.json({ priceList: enrichPriceListRow(updated, names) });
+    }
+  );
+
+  // ---------------------------------------------------------------------------
   // Price lists: staff private download (60s signed URL)
   // ---------------------------------------------------------------------------
   router.get(

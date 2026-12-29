@@ -535,10 +535,10 @@ describe('Scanner authorization & privacy invariants', () => {
     }
   });
 
-  it('keeps global 1mb JSON limit in server.ts and runs authz before 35mb scan parsing', () => {
-    const serverSrc = fs.readFileSync(path.join(ROOT, 'server.ts'), 'utf8');
-    assert.match(serverSrc, /express\.json\(\{\s*limit:\s*'1mb'\s*\}\)/);
-    assert.match(serverSrc, /medicines\\\/scan\$/);
+  it('keeps global 1mb JSON limit in server/app.ts and runs authz before 35mb scan parsing', () => {
+    const appSrc = fs.readFileSync(path.join(ROOT, 'server/app.ts'), 'utf8');
+    assert.match(appSrc, /express\.json\(\{\s*limit:\s*'1mb'\s*\}\)/);
+    assert.match(appSrc, /medicines\\\/scan\$/);
 
     const routesSrc = fs.readFileSync(path.join(ROOT, 'server/medicineScanRoutes.ts'), 'utf8');
     const authIdx = routesSrc.indexOf('requireAuthenticatedActor');

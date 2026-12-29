@@ -10,28 +10,17 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createApiRouter } from './server/httpRoutes';
+import { createApp } from './server/app';
+import { assertProductionSessionSecretIfRequired } from './server/sessionCookies';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
-  const app = express();
-  app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // Fail fast in production if SESSION_SECRET is missing or too short
+  assertProductionSessionSecretIfRequired();
 
-  const defaultJsonParser = express.json({ limit: '1mb' });
-  app.use((req, res, next) => {
-    if (
-      req.method === 'POST' &&
-      /^\/api\/admin\/pharmacies\/[^/]+\/medicines\/scan$/.test(req.path)
-    ) {
-      return next();
-    }
-    return defaultJsonParser(req, res, next);
-  });
-  app.use('/api', createApiRouter());
-
+  const app = createApp();
   const isProduction = process.env.NODE_ENV === 'production';
   const port = Number(process.env.PORT) || 3000;
 

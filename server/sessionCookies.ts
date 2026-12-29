@@ -44,6 +44,23 @@ export function isSessionSecretConfigured(): boolean {
   return (process.env.SESSION_SECRET ?? '').trim().length >= 16;
 }
 
+/**
+ * Hard startup guard for production deployments: refuses to boot when
+ * SESSION_SECRET is missing or shorter than 16 characters so sessions are
+ * never signed with an ephemeral per-process key in production.
+ */
+export function assertProductionSessionSecretIfRequired(
+  env: NodeJS.ProcessEnv = process.env
+): void {
+  if (env.NODE_ENV !== 'production') return;
+  const secret = (env.SESSION_SECRET ?? '').trim();
+  if (secret.length < 16) {
+    throw new Error(
+      'SESSION_SECRET must be set to at least 16 characters when NODE_ENV=production.'
+    );
+  }
+}
+
 export function encryptSessionPayload(payload: SessionCookiePayload): string {
   const key = getSessionKey();
   const iv = crypto.randomBytes(12);

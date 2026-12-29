@@ -18,7 +18,8 @@ import {
 } from '../shared/priceListImportHelpers';
 
 export const PDF_EXTRACTOR_MODEL = 'gemini-3.5-flash-lite';
-const EXTRACT_TIMEOUT_MS = 45_000;
+// Budgeted for Vercel 60s maxDuration: 2 attempts × 25s = 50s worst case (+ headroom)
+const EXTRACT_TIMEOUT_MS = 25_000;
 const MAX_EXTRACT_ATTEMPTS = 2;
 
 export class PriceListExtractionError extends Error {

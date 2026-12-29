@@ -7,6 +7,7 @@ import {
   formatShortDate,
 } from '../lib/api';
 import { useNavigate } from '../lib/router';
+import { formatMedicineHeading } from '../lib/pharmacyDisplay';
 import type { PublicPharmacyDetail } from '../types/portal';
 
 function toSafeHttpHref(raw: string | null | undefined): string | null {
@@ -349,8 +350,7 @@ export function PublicPharmacyView({ slug }: PublicPharmacyViewProps) {
                 {filteredMedicines.map((med) => (
                   <tr key={med.id} className="hover:bg-[#F8FAFC]">
                     <td className="px-4 py-3 font-medium text-[#0F172A]">
-                      {med.medicine_name}
-                      {med.strength ? ` ${med.strength}` : ''}
+                      {formatMedicineHeading(med.medicine_name, med.strength)}
                     </td>
                     <td className="px-4 py-3 text-[#475569]">
                       {[med.generic_name, med.manufacturer_name].filter(Boolean).join(' · ') || '—'}

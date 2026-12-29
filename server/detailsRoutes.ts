@@ -220,19 +220,22 @@ export function registerDetailsRoutes(router: Router): void {
   router.post(
     '/admin/pharmacies/:pharmacyId/logo',
     requireAuthenticatedActor,
-    rawImageParser,
-    async (req: AuthenticatedRequest, res: Response) => {
+    (req: AuthenticatedRequest, res: Response, next) => {
       const pharmacyId = req.params.pharmacyId ?? '';
       if (!isValidUuid(pharmacyId)) {
         res.status(400).json({ error: 'Invalid pharmacy identifier.' });
         return;
       }
-
       const auth = authorizeCapability(req.actor!, 'pharmacy:update', { pharmacyId });
       if (!auth.allowed) {
         res.status(auth.status).json({ error: auth.reason ?? 'Forbidden.' });
         return;
       }
+      next();
+    },
+    rawImageParser,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const pharmacyId = req.params.pharmacyId ?? '';
 
       const image = parseValidatedImageBuffer(req);
       if (!image.ok || !image.buffer || !image.mime || !image.ext) {
@@ -923,14 +926,36 @@ export function registerDetailsRoutes(router: Router): void {
   router.post(
     '/admin/pharmacists/:id/photo',
     requireAuthenticatedActor,
-    rawImageParser,
-    async (req: AuthenticatedRequest, res: Response) => {
+    async (req: AuthenticatedRequest, res: Response, next) => {
       const pharmacistId = req.params.id ?? '';
       if (!isValidUuid(pharmacistId)) {
         res.status(400).json({ error: 'Invalid pharmacist identifier.' });
         return;
       }
-
+      const admin = getSupabaseAdminClient()!;
+      const { data: existing, error: fetchError } = await admin
+        .from('pharmacists')
+        .select('id, pharmacy_id, linked_user_id')
+        .eq('id', pharmacistId)
+        .maybeSingle<{ id: string; pharmacy_id: string; linked_user_id: string | null }>();
+      if (fetchError || !existing) {
+        res.status(404).json({ error: 'Pharmacist not found.' });
+        return;
+      }
+      const auth = authorizePharmacistPhotoWrite(
+        req.actor ?? null,
+        existing.pharmacy_id,
+        existing.linked_user_id
+      );
+      if (!auth.allowed) {
+        res.status(auth.status).json({ error: auth.reason ?? 'Forbidden.' });
+        return;
+      }
+      next();
+    },
+    rawImageParser,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const pharmacistId = req.params.id ?? '';
       const admin = getSupabaseAdminClient()!;
       const { data: existing, error: fetchError } = await admin
         .from('pharmacists')
@@ -940,16 +965,6 @@ export function registerDetailsRoutes(router: Router): void {
 
       if (fetchError || !existing) {
         res.status(404).json({ error: 'Pharmacist not found.' });
-        return;
-      }
-
-      const auth = authorizePharmacistPhotoWrite(
-        req.actor ?? null,
-        existing.pharmacy_id,
-        existing.linked_user_id
-      );
-      if (!auth.allowed) {
-        res.status(auth.status).json({ error: auth.reason ?? 'Forbidden.' });
         return;
       }
 

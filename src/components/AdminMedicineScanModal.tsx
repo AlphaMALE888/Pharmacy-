@@ -111,6 +111,8 @@ function createEmptyValues(): Record<ScannedFieldKey, string> {
 const MAX_SEND_DIMENSION = 1600;
 const SKIP_RESIZE_BYTES = 600 * 1024;
 const JPEG_SEND_QUALITY = 0.86;
+// Keep combined base64 JSON payload safely under Vercel's 4.5 MB serverless limit.
+const MAX_TOTAL_SCAN_PAYLOAD_BYTES = Math.floor(3.8 * 1024 * 1024);
 const ADD_BATCH_VISIBLE_KEYS: ScannedFieldKey[] = [
   'batch_number',
   'mrp',
@@ -153,14 +155,20 @@ function estimateDataUrlBytes(dataUrl: string): number {
  * so tiny embossed strip print remains crisp while upload + AI scan stay fast.
  * Keeps original image untouched in previewUrl.
  */
-async function preparePhotoPayload(file: File): Promise<{
+async function preparePhotoPayload(
+  file: File,
+  options?: { maxDimension?: number; quality?: number; forceCompress?: boolean }
+): Promise<{
   dataBase64: string;
   originalBytes: number;
   sentBytes: number;
   resized: boolean;
 }> {
   const originalBytes = file.size;
-  if (typeof document === 'undefined' || originalBytes <= SKIP_RESIZE_BYTES) {
+  const maxDimension = options?.maxDimension ?? MAX_SEND_DIMENSION;
+  const quality = options?.quality ?? JPEG_SEND_QUALITY;
+  const forceCompress = options?.forceCompress === true;
+  if (typeof document === 'undefined' || (!forceCompress && originalBytes <= SKIP_RESIZE_BYTES)) {
     const dataBase64 = await fileToBase64(file);
     return { dataBase64, originalBytes, sentBytes: originalBytes, resized: false };
   }
@@ -175,7 +183,7 @@ async function preparePhotoPayload(file: File): Promise<{
     }
 
     const longest = Math.max(w, h);
-    const scale = longest > MAX_SEND_DIMENSION ? MAX_SEND_DIMENSION / longest : 1;
+    const scale = longest > maxDimension ? maxDimension / longest : 1;
     const targetW = Math.max(1, Math.round(w * scale));
     const targetH = Math.max(1, Math.round(h * scale));
 
@@ -194,10 +202,10 @@ async function preparePhotoPayload(file: File): Promise<{
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const jpegDataUrl = canvas.toDataURL('image/jpeg', JPEG_SEND_QUALITY);
+    const jpegDataUrl = canvas.toDataURL('image/jpeg', quality);
     const sentBytes = estimateDataUrlBytes(jpegDataUrl);
 
-    if (sentBytes < originalBytes) {
+    if (forceCompress || sentBytes < originalBytes) {
       return { dataBase64: jpegDataUrl, originalBytes, sentBytes, resized: scale < 1 || file.type !== 'image/jpeg' };
     }
     const dataBase64 = await fileToBase64(file);
@@ -743,9 +751,15 @@ export function AdminMedicineScanModal({
     setPhotoError(null);
 
     try {
-      const prepared = await Promise.all(
+      const compressionTiers: Array<{ maxDimension: number; quality: number; forceCompress: boolean }> = [
+        { maxDimension: MAX_SEND_DIMENSION, quality: JPEG_SEND_QUALITY, forceCompress: false },
+        { maxDimension: 1280, quality: 0.78, forceCompress: true },
+        { maxDimension: 1024, quality: 0.7, forceCompress: true },
+      ];
+
+      let prepared = await Promise.all(
         photos.map(async (p) => {
-          const payload = await preparePhotoPayload(p.file);
+          const payload = await preparePhotoPayload(p.file, compressionTiers[0]);
           return {
             label: p.label.trim() || 'Pack photo',
             dataBase64: payload.dataBase64,
@@ -754,6 +768,37 @@ export function AdminMedicineScanModal({
           };
         })
       );
+
+      let serializedPayloadLen = JSON.stringify({
+        photos: prepared.map((p) => ({ label: p.label, dataBase64: p.dataBase64 })),
+      }).length;
+
+      for (let tierIdx = 1; tierIdx < compressionTiers.length && serializedPayloadLen > MAX_TOTAL_SCAN_PAYLOAD_BYTES; tierIdx += 1) {
+        const tier = compressionTiers[tierIdx];
+        prepared = await Promise.all(
+          photos.map(async (p) => {
+            const payload = await preparePhotoPayload(p.file, tier);
+            return {
+              label: p.label.trim() || 'Pack photo',
+              dataBase64: payload.dataBase64,
+              originalBytes: payload.originalBytes,
+              sentBytes: payload.sentBytes,
+            };
+          })
+        );
+        serializedPayloadLen = JSON.stringify({
+          photos: prepared.map((p) => ({ label: p.label, dataBase64: p.dataBase64 })),
+        }).length;
+      }
+
+      if (serializedPayloadLen > Math.floor(4.2 * 1024 * 1024)) {
+        setScanError(
+          'These photos together exceed the 4 MB upload limit. Remove one extra photo or upload smaller images and try again.'
+        );
+        setScanning(false);
+        setScanStage(null);
+        return;
+      }
 
       const originalBytes = prepared.reduce((sum, p) => sum + p.originalBytes, 0);
       const sentBytes = prepared.reduce((sum, p) => sum + p.sentBytes, 0);
@@ -1567,7 +1612,7 @@ export function AdminMedicineScanModal({
                     <p className="font-medium">
                       {scanStage === 'resizing'
                         ? 'Preparing photos…'
-                        : scanElapsedSec >= 35
+                        : scanElapsedSec >= 25
                           ? 'Still reading — trying once more automatically…'
                           : `Reading ${photos.length} photo${photos.length === 1 ? '' : 's'}…`}
                     </p>
@@ -1705,7 +1750,7 @@ export function AdminMedicineScanModal({
                   <span>
                     {scanStage === 'resizing'
                       ? 'Preparing photos…'
-                      : scanElapsedSec >= 35
+                      : scanElapsedSec >= 25
                         ? 'Still reading — trying once more automatically…'
                         : 'Reading pack photos…'}
                   </span>

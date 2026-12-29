@@ -18,7 +18,8 @@ import {
 } from '../shared/medicineScanHelpers';
 
 export const SCANNER_MODEL = 'gemini-3.5-flash-lite';
-export const SCAN_TIMEOUT_MS = 35_000;
+// Budgeted for Vercel 60s maxDuration: 2 attempts × 25s = 50s worst case (+ headroom)
+export const SCAN_TIMEOUT_MS = 25_000;
 export const MAX_SCAN_ATTEMPTS = 2;
 
 export interface PreparedScanPhoto {

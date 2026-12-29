@@ -277,7 +277,7 @@ export function AdminPriceListImportModal({
       setMessage(
         `Extracted ${res.extractedCount} medicine ${
           res.extractedCount === 1 ? 'entry' : 'entries'
-        }. Review, edit, and select rows below — duplicates default to linking existing records. Newly created medicines remain hidden private drafts.`
+        }. Review, edit, and select rows below — only exact matches auto-link by default; possible duplicates are flagged and default to Skip for your decision. Newly created medicines remain hidden private drafts.`
       );
     } catch (err) {
       setError(
