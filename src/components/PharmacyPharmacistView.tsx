@@ -36,7 +36,7 @@ export function PharmacyPharmacistView({
   const phoneHref = buildPhoneHref(profile.phone);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#17211C]">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <PublicHeader
         pharmacyName={profile.name}
         homeHref={homeHref}
@@ -47,15 +47,15 @@ export function PharmacyPharmacistView({
       />
 
       <main className="flex-1">
-        <section className="border-b border-[#E2E0D6] bg-[#FFFFFF]">
+        <section className="border-b border-line bg-surface">
           <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:py-10">
-            <p className="text-xs font-medium tracking-wide text-[#0E6F56]">
+            <p className="text-xs font-medium tracking-wide text-emerald">
               {profile.name}
             </p>
-            <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.025em] text-[#143A2E] sm:text-4xl">
+            <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.025em] text-accent sm:text-4xl">
               Pharmacist
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[#43524A]">
+            <p className="mt-2 max-w-2xl text-sm text-ink-muted">
               Registered pharmacist details shared by the pharmacy.
             </p>
           </div>
@@ -63,12 +63,12 @@ export function PharmacyPharmacistView({
 
         <section className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:py-12">
           {pharmacists.length === 0 ? (
-            <div className="border-b border-[#E2E0D6] pb-8">
-              <p className="text-base text-[#17211C]">{NOT_PUBLISHED_TEXT}.</p>
+            <div className="border-b border-line pb-8">
+              <p className="text-base text-ink">{NOT_PUBLISHED_TEXT}.</p>
               {phoneHref && (
                 <a
                   href={phoneHref}
-                  className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#143A2E] px-5 py-2 text-sm font-medium text-[#FAF9F6] hover:bg-[#0E2B22]"
+                  className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-md bg-accent px-5 py-2 text-sm font-medium text-canvas hover:bg-accent-hover"
                 >
                   <Phone className="h-4 w-4" aria-hidden="true" />
                   Call {profile.phone}
@@ -76,7 +76,7 @@ export function PharmacyPharmacistView({
               )}
             </div>
           ) : (
-            <div className="divide-y divide-[#E2E0D6] border-t border-b border-[#E2E0D6]">
+            <div className="divide-y divide-line border-t border-b border-line">
               {pharmacists.map((ph) => {
                 const photoSrc = getPharmacistPublicPhoto(ph);
                 const publicQualification = getPharmacistPublicQualification(ph);
@@ -89,22 +89,22 @@ export function PharmacyPharmacistView({
                           src={photoSrc}
                           alt={`Portrait of ${ph.full_name}`}
                           referrerPolicy="no-referrer"
-                          className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-[#E2E0D6] sm:h-28 sm:w-28"
+                          className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-line sm:h-28 sm:w-28"
                         />
                       ) : (
                         <div
                           aria-hidden="true"
-                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#143A2E] font-display text-xl font-medium text-[#FAF9F6] sm:h-24 sm:w-24 sm:text-3xl"
+                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-accent font-display text-xl font-medium text-canvas sm:h-24 sm:w-24 sm:text-3xl"
                         >
                           {ph.full_name.slice(0, 1).toUpperCase()}
                         </div>
                       )}
 
                       <div className="min-w-0 flex-1">
-                        <h2 className="font-display text-xl font-medium leading-snug text-[#143A2E] sm:text-2xl">
+                        <h2 className="font-display text-xl font-medium leading-snug text-accent sm:text-2xl">
                           {ph.full_name}
                         </h2>
-                        <p className="mt-0.5 text-sm font-medium text-[#0E6F56]">
+                        <p className="mt-0.5 text-sm font-medium text-emerald">
                           {ph.designation || 'Registered Pharmacist'}
                         </p>
                       </div>
@@ -112,29 +112,29 @@ export function PharmacyPharmacistView({
 
                     <dl className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       <div>
-                        <dt className="text-xs font-medium text-[#606F66]">
+                        <dt className="text-xs font-medium text-ink-subtle">
                           Registration number
                         </dt>
-                        <dd className="mt-1 font-mono text-sm font-medium text-[#17211C] tabular-nums">
+                        <dd className="mt-1 font-mono text-sm font-medium text-ink tabular-nums">
                           {ph.registration_number || NOT_PUBLISHED_TEXT}
                         </dd>
                       </div>
 
                       <div>
-                        <dt className="text-xs font-medium text-[#606F66]">
+                        <dt className="text-xs font-medium text-ink-subtle">
                           Registration council
                         </dt>
-                        <dd className="mt-1 text-sm text-[#17211C]">
+                        <dd className="mt-1 text-sm text-ink">
                           {ph.registration_council || NOT_PUBLISHED_TEXT}
                         </dd>
                       </div>
 
                       {publicQualification && (
                         <div>
-                          <dt className="text-xs font-medium text-[#606F66]">
+                          <dt className="text-xs font-medium text-ink-subtle">
                             Qualification
                           </dt>
-                          <dd className="mt-1 text-sm text-[#17211C]">
+                          <dd className="mt-1 text-sm text-ink">
                             {publicQualification}
                           </dd>
                         </div>
@@ -142,10 +142,10 @@ export function PharmacyPharmacistView({
 
                       {ph.appointment_date && (
                         <div>
-                          <dt className="text-xs font-medium text-[#606F66]">
+                          <dt className="text-xs font-medium text-ink-subtle">
                             Appointed
                           </dt>
-                          <dd className="mt-1 font-mono text-sm text-[#17211C] tabular-nums">
+                          <dd className="mt-1 font-mono text-sm text-ink tabular-nums">
                             {formatShortDate(ph.appointment_date)}
                           </dd>
                         </div>
@@ -153,7 +153,7 @@ export function PharmacyPharmacistView({
                     </dl>
 
                     {ph.professional_bio && (
-                      <p className="mt-6 max-w-2xl text-sm leading-[1.65] text-[#43524A]">
+                      <p className="mt-6 max-w-2xl text-sm leading-[1.65] text-ink-muted">
                         {ph.professional_bio}
                       </p>
                     )}

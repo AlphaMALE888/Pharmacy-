@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   buildDirectionsHref,
@@ -11,45 +13,57 @@ import {
   getShortHeroLine,
   pickPrimaryPharmacy,
 } from '../src/lib/pharmacyDisplay';
-import { shouldEnable3DShowcase, type SceneCapabilityInput } from '../src/lib/webglSupport';
 import type { PublicPharmacySummary } from '../src/types/portal';
 
-const capableDesktop: SceneCapabilityInput = {
-  viewportWidth: 1366,
-  prefersReducedMotion: false,
-  saveData: false,
-  hasWebGl: true,
-  deviceMemoryGb: 8,
-  hardwareConcurrency: 8,
-};
+const ROOT = process.cwd();
 
-test('enables 3D showcase on capable desktop viewports', () => {
-  assert.equal(shouldEnable3DShowcase(capableDesktop), true);
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, viewportWidth: 640 }), true);
-  assert.equal(
-    shouldEnable3DShowcase({
-      ...capableDesktop,
-      deviceMemoryGb: null,
-      hardwareConcurrency: null,
-    }),
-    true
-  );
+test('3D hero model and Three.js dependencies are completely removed', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/components/CapsuleShowcase3D.tsx')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/components/CapsuleFallbackIllustration.tsx')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/lib/webglSupport.ts')), false);
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  assert.equal(Boolean(pkg.dependencies?.three), false);
+  assert.equal(Boolean(pkg.dependencies?.['@types/three']), false);
+  assert.equal(Boolean(pkg.devDependencies?.['@types/three']), false);
+
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
+  assert.equal(/three/i.test(viteCfg), false);
 });
 
-test('falls back to static illustration on narrow mobile viewports', () => {
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, viewportWidth: 360 }), false);
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, viewportWidth: 639 }), false);
-});
+test('hero WebP image is saved locally under 250 KB and wired with required links & theme tokens', () => {
+  const heroPath = path.join(ROOT, 'src/assets/images/hero-pharmacy.webp');
+  assert.equal(fs.existsSync(heroPath), true, 'Expected optimized local hero-pharmacy.webp');
+  const sizeBytes = fs.statSync(heroPath).size;
+  assert.ok(sizeBytes > 0 && sizeBytes < 250 * 1024, `Hero WebP must be < 250 KB, got ${sizeBytes}`);
 
-test('falls back to static illustration when WebGL, motion, or data saver blocks 3D', () => {
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, hasWebGl: false }), false);
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, prefersReducedMotion: true }), false);
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, saveData: true }), false);
-});
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/PharmacyHomeView.tsx'), 'utf8');
+  assert.match(homeSrc, /hero-pharmacy\.webp/);
+  assert.equal(/CapsuleShowcase3D|three|webglSupport/i.test(homeSrc), false);
+  assert.match(homeSrc, /View medicines/);
+  assert.match(homeSrc, /Call pharmacy/);
+  for (const label of ['Medicines', 'Pharmacist', 'Licence', 'Price list', 'Contact']) {
+    assert.match(homeSrc, new RegExp(`label:\\s*'${label}'`), `Missing quick card: ${label}`);
+  }
+  for (const banned of [
+    /100%\s*genuine/i,
+    /24\/7/i,
+    /\badd to cart\b/i,
+    /\bdiscount/i,
+    /\bhome delivery\b/i,
+    /\bonline payment\b/i,
+    /\bprescription upload\b/i,
+  ]) {
+    assert.equal(banned.test(homeSrc), false, `Hero must not include banned claim: ${banned}`);
+  }
 
-test('falls back to static illustration on low-memory or low-CPU devices', () => {
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, deviceMemoryGb: 2 }), false);
-  assert.equal(shouldEnable3DShowcase({ ...capableDesktop, hardwareConcurrency: 2 }), false);
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
+  for (const token of ['--color-canvas', '--color-emerald', '--color-accent', '--color-footer', '--color-accent-soft']) {
+    assert.ok(cssSrc.includes(token), `Missing CSS theme token: ${token}`);
+  }
 });
 
 const samplePharmacy: PublicPharmacySummary = {

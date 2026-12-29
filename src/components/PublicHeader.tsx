@@ -48,7 +48,7 @@ export function PublicHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E2E0D6] bg-[#FAF9F6]">
+    <header className="sticky top-0 z-30 border-b border-line bg-canvas">
       <div className="mx-auto flex min-h-14 max-w-[1200px] items-center justify-between gap-3 px-4 py-1.5 sm:gap-6 sm:px-6 sm:py-0">
         {/* Zone 1: pharmacy logo + name (wraps to 2 lines on narrow phones) */}
         <a
@@ -57,18 +57,18 @@ export function PublicHeader({
             e.preventDefault();
             handleLinkClick(homeHref);
           }}
-          className="flex min-w-0 items-center gap-2.5 text-[#143A2E]"
+          className="flex min-w-0 items-center gap-2.5 text-accent"
         >
           {logoSrc ? (
             <img
               src={logoSrc}
               alt={`${pharmacyName} logo`}
-              className="h-8 w-8 shrink-0 rounded-md object-cover ring-1 ring-[#E2E0D6]"
+              className="h-8 w-8 shrink-0 rounded-md object-cover ring-1 ring-line"
             />
           ) : (
             <span
               aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#143A2E] text-sm font-medium text-[#FAF9F6] font-display"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-medium text-canvas font-display"
             >
               {pharmacyName.slice(0, 1).toUpperCase() || 'P'}
             </span>
@@ -92,8 +92,8 @@ export function PublicHeader({
                 aria-current={activeSection === item.id ? 'page' : undefined}
                 className={`whitespace-nowrap shrink-0 text-sm font-medium transition-colors duration-150 ${
                   activeSection === item.id
-                    ? 'text-[#143A2E] underline decoration-[#0E6F56] decoration-2 underline-offset-8'
-                    : 'text-[#43524A] hover:text-[#143A2E]'
+                    ? 'text-accent underline decoration-emerald decoration-2 underline-offset-8'
+                    : 'text-ink-muted hover:text-accent'
                 }`}
               >
                 {item.label}
@@ -107,7 +107,7 @@ export function PublicHeader({
           {phoneHref && (
             <a
               href={phoneHref}
-              className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#143A2E] px-4 py-2 text-sm font-medium text-[#FAF9F6] transition-colors duration-150 hover:bg-[#0E2B22]"
+              className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-accent px-4 py-2 text-sm font-medium text-canvas transition-colors duration-150 hover:bg-accent-hover"
             >
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
               Call
@@ -118,7 +118,7 @@ export function PublicHeader({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#143A2E] transition-colors hover:bg-[#EFECE4] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft md:hidden"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -132,9 +132,9 @@ export function PublicHeader({
       {mobileOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-[#E2E0D6] bg-[#FAF9F6] px-4 py-3 md:hidden"
+          className="border-t border-line bg-canvas px-4 py-3 md:hidden"
         >
-          <div className="flex flex-col divide-y divide-[#E2E0D6]">
+          <div className="flex flex-col divide-y divide-line">
             {navItems.map((item) => (
               <a
                 key={item.id}
@@ -145,7 +145,7 @@ export function PublicHeader({
                 }}
                 aria-current={activeSection === item.id ? 'page' : undefined}
                 className={`flex min-h-[44px] w-full items-center text-left text-sm font-medium ${
-                  activeSection === item.id ? 'text-[#0E6F56]' : 'text-[#17211C]'
+                  activeSection === item.id ? 'text-emerald' : 'text-ink'
                 }`}
               >
                 {item.label}
@@ -156,7 +156,7 @@ export function PublicHeader({
                 <a
                   href={phoneHref}
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[#143A2E] px-4 text-sm font-medium text-[#FAF9F6]"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-canvas"
                 >
                   <Phone className="h-4 w-4" aria-hidden="true" />
                   Call {phone}

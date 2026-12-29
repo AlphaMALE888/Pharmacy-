@@ -16,11 +16,11 @@ export function PublicFooter({ data }: PublicFooterProps) {
   const staffHref = isSignedIn ? '/admin' : '/admin/login';
 
   return (
-    <footer className="border-t border-[#FAF9F6]/10 bg-[#0E2920] text-[#D3E0D9]">
+    <footer className="border-t border-canvas/10 bg-footer text-[#D3E0D9]">
       <div className="mx-auto max-w-[1200px] px-4 py-7 sm:px-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1 text-sm">
-            <p className="font-display text-base font-medium text-[#FAF9F6]">
+            <p className="font-display text-base font-medium text-canvas">
               {profile.name}
             </p>
             <p className="text-xs text-[#C5D6CE]">
@@ -49,7 +49,7 @@ export function PublicFooter({ data }: PublicFooterProps) {
                 e.preventDefault();
                 navigate(`/p/${encodedSlug}/licence`);
               }}
-              className="inline-flex min-h-[36px] items-center text-[#D3E0D9] hover:text-[#FAF9F6] hover:underline underline-offset-4"
+              className="inline-flex min-h-[36px] items-center text-[#D3E0D9] hover:text-canvas hover:underline underline-offset-4"
             >
               Licence details
             </a>
@@ -59,7 +59,7 @@ export function PublicFooter({ data }: PublicFooterProps) {
                 e.preventDefault();
                 navigate(`/p/${encodedSlug}/disclosure`);
               }}
-              className="inline-flex min-h-[36px] items-center text-[#D3E0D9] hover:text-[#FAF9F6] hover:underline underline-offset-4"
+              className="inline-flex min-h-[36px] items-center text-[#D3E0D9] hover:text-canvas hover:underline underline-offset-4"
             >
               Full summary
             </a>
@@ -69,7 +69,7 @@ export function PublicFooter({ data }: PublicFooterProps) {
                 e.preventDefault();
                 navigate(staffHref);
               }}
-              className="inline-flex min-h-[36px] items-center font-medium text-[#FAF9F6] underline decoration-[#FAF9F6]/40 underline-offset-4 hover:decoration-[#FAF9F6]"
+              className="inline-flex min-h-[36px] items-center font-medium text-canvas underline decoration-canvas/40 underline-offset-4 hover:decoration-canvas"
             >
               Staff sign in
             </a>

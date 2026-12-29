@@ -1,5 +1,18 @@
-import { Component, type ErrorInfo, type FormEvent, type ReactNode, Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Clock, Download, MapPin, Navigation, Phone, Search } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Clock,
+  Download,
+  FileText,
+  MapPin,
+  Navigation,
+  Phone,
+  Pill,
+  Search,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
+import heroPharmacyImg from '../assets/images/hero-pharmacy.webp';
 import { ApiError, apiRequest, formatAvailabilityLabel, formatShortDate } from '../lib/api';
 import {
   NOT_PUBLISHED_TEXT,
@@ -7,6 +20,7 @@ import {
   buildPharmacyNavLinks,
   buildPhoneHref,
   buildQrTargetUrl,
+  formatMedicineHeading,
   formatMrpLabel,
   formatOperatingHours,
   formatPharmacyAddress,
@@ -16,33 +30,29 @@ import {
   toSafeHttpHref,
 } from '../lib/pharmacyDisplay';
 import { useNavigate } from '../lib/router';
-import { detectBrowserSceneCapabilities, shouldEnable3DShowcase } from '../lib/webglSupport';
 import type { PublicPharmacyDetail } from '../types/portal';
-import { CapsuleFallbackIllustration } from './CapsuleFallbackIllustration';
 import { PublicFooter } from './PublicFooter';
 import { PublicHeader } from './PublicHeader';
 import { QrCodeBlock } from './QrCodeBlock';
 
-const CapsuleShowcase3D = lazy(() => import('./CapsuleShowcase3D'));
-
-class SceneErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError(): { hasError: boolean } {
-    return { hasError: true };
+/**
+ * Splits a dynamic pharmacy name into a deep-green lead phrase and a fresh
+ * emerald highlight phrase without hardcoding any pharmacy name.
+ */
+function splitHeadlineName(rawName: string): { lead: string; accent: string | null } {
+  const cleaned = rawName.trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return { lead: cleaned, accent: null };
+  if (words.length >= 3 && words[words.length - 1].startsWith('(')) {
+    return {
+      lead: words.slice(0, -2).join(' '),
+      accent: words.slice(-2).join(' '),
+    };
   }
-
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Gracefully show static illustration instead of crashing the page.
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
+  return {
+    lead: words.slice(0, -1).join(' '),
+    accent: words[words.length - 1],
+  };
 }
 
 interface PharmacyHomeViewProps {
@@ -55,23 +65,8 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
   const { profile, licences, pharmacists, medicines, priceLists } = data;
 
   const [query, setQuery] = useState('');
-  const [enable3D, setEnable3D] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadNote, setDownloadNote] = useState<string | null>(null);
-
-  useEffect(() => {
-    const check = () => {
-      setEnable3D(shouldEnable3DShowcase(detectBrowserSceneCapabilities()));
-    };
-    check();
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    mq?.addEventListener?.('change', check);
-    window.addEventListener('resize', check);
-    return () => {
-      mq?.removeEventListener?.('change', check);
-      window.removeEventListener('resize', check);
-    };
-  }, []);
 
   useEffect(() => {
     if (profile.name) {
@@ -84,6 +79,12 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
   const fullAddress = formatPharmacyAddress(profile);
   const localityLine = formatPharmacyLocality(profile);
   const savedIntroduction = profile.introduction?.trim() || null;
+  const heroLine = savedIntroduction
+    ? savedIntroduction.split(/(?<=[.!?])\s+/)[0]?.trim() || savedIntroduction
+    : localityLine
+      ? `Medicine availability, pharmacist details, and licence records in ${localityLine}.`
+      : 'Medicine availability, pharmacist details, and licence records.';
+  const headlineParts = useMemo(() => splitHeadlineName(profile.name), [profile.name]);
   const hoursRows = formatOperatingHours(profile.operating_hours);
   const qrUrl = buildQrTargetUrl(profile);
 
@@ -92,6 +93,9 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
 
   const encodedSlug = encodeURIComponent(profile.slug);
   const medicinesPath = `/p/${encodedSlug}/medicines`;
+  const pharmacistPath = `/p/${encodedSlug}/pharmacist`;
+  const licencePath = `/p/${encodedSlug}/licence`;
+  const disclosurePath = `/p/${encodedSlug}/disclosure`;
   const homeHref = isPrimary ? '/' : `/p/${encodedSlug}`;
 
   const navItems = useMemo(
@@ -110,6 +114,55 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
     const trimmed = query.trim();
     navigate(trimmed ? `${medicinesPath}?q=${encodeURIComponent(trimmed)}` : medicinesPath);
   };
+
+  const handleCardNavigate = (href: string) => {
+    if (href.startsWith('#')) {
+      document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    navigate(href);
+  };
+
+  const quickCards = useMemo(
+    () => [
+      {
+        id: 'medicines',
+        label: 'Medicines',
+        subtitle: 'Search stock',
+        href: medicinesPath,
+        icon: Pill,
+      },
+      {
+        id: 'pharmacist',
+        label: 'Pharmacist',
+        subtitle: 'Team details',
+        href: pharmacistPath,
+        icon: UserCheck,
+      },
+      {
+        id: 'licence',
+        label: 'Licence',
+        subtitle: 'Drug licence',
+        href: licencePath,
+        icon: ShieldCheck,
+      },
+      {
+        id: 'price-list',
+        label: 'Price list',
+        subtitle: priceLists.length > 0 ? 'Price lists' : 'Full summary',
+        href: priceLists.length > 0 ? '#price-lists' : disclosurePath,
+        icon: FileText,
+      },
+      {
+        id: 'contact',
+        label: 'Contact',
+        subtitle: 'Phone & hours',
+        href: '#visit',
+        icon: Phone,
+      },
+    ],
+    [medicinesPath, pharmacistPath, licencePath, disclosurePath, priceLists.length]
+  );
 
   const handlePriceListDownload = async (priceListId: string) => {
     setDownloadingId(priceListId);
@@ -138,14 +191,14 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
   };
 
   const availabilityClass = (status: string) => {
-    if (status === 'available') return 'text-[#0E6F56]';
+    if (status === 'available') return 'text-emerald';
     if (status === 'limited_stock') return 'text-[#8C5208]';
-    if (status === 'availability_not_confirmed') return 'text-[#43524A]';
+    if (status === 'availability_not_confirmed') return 'text-ink-muted';
     return 'text-[#8C2D23]';
   };
 
   return (
-    <div id="home" className="min-h-screen bg-[#FAF9F6] text-[#17211C]">
+    <div id="home" className="min-h-screen bg-canvas text-ink">
       {/* 1. Header */}
       <PublicHeader
         pharmacyName={profile.name}
@@ -157,99 +210,141 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
       />
 
       <main>
-        {/* 2. Hero — two columns from 1024px up, sized to fit cleanly inside 1270x700 and 1024x700 */}
-        <section className="border-b border-[#E2E0D6] bg-[#FAF9F6]">
-          <div className="mx-auto grid max-w-[1200px] items-center gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:py-8">
-            <div className="animate-subtle-rise lg:col-span-6">
-              {localityLine && (
-                <p className="text-sm font-medium text-[#0E6F56]">
-                  {localityLine}
+        {/* 2. Hero — bright two-column layout with soft mint tint and static editorial photo */}
+        <section className="hero-mint-bg border-b border-line">
+          <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-10">
+            <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-10">
+              <div className="animate-subtle-rise min-w-0 lg:col-span-6">
+                {localityLine && (
+                  <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-medium text-emerald shadow-xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-bright" aria-hidden="true" />
+                    {localityLine}
+                  </p>
+                )}
+
+                <h1 className="mt-2.5 font-display text-[clamp(2rem,4vw,3.35rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-accent [text-wrap:balance]">
+                  <span>{headlineParts.lead}</span>
+                  {headlineParts.accent && (
+                    <>
+                      {' '}
+                      <span className="text-emerald">{headlineParts.accent}</span>
+                    </>
+                  )}
+                </h1>
+
+                <p className="mt-2.5 max-w-xl text-[15px] leading-[1.55] text-ink-muted sm:text-base">
+                  {heroLine}
                 </p>
-              )}
 
-              <h1 className="mt-1.5 font-display text-[clamp(2rem,3.6vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.028em] text-[#143A2E] [text-wrap:balance]">
-                {profile.name}
-              </h1>
+                {/* Wide medicine search bar (uses existing medicine search route) */}
+                <form
+                  onSubmit={handleHeroSearch}
+                  className="card-shadow mt-4 flex w-full max-w-xl items-center gap-1.5 rounded-2xl border border-line-strong bg-surface p-1.5 focus-within:border-emerald focus-within:ring-2 focus-within:ring-emerald/15 sm:mt-5"
+                >
+                  <div className="relative min-w-0 flex-1">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      aria-label="Search medicines"
+                      placeholder="Search medicines..."
+                      className="min-h-[42px] w-full rounded-xl bg-transparent py-2 pl-9 pr-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-xl bg-emerald px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-emerald-hover sm:px-5"
+                  >
+                    Search
+                  </button>
+                </form>
 
-              {savedIntroduction && (
-                <p className="mt-3 max-w-lg text-[15px] leading-[1.55] text-[#43524A]">
-                  {savedIntroduction}
-                </p>
-              )}
+                {/* Primary hero actions: View medicines & Call pharmacy */}
+                <div className="mt-3.5 flex flex-wrap items-center gap-3 sm:mt-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate(medicinesPath)}
+                    className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl bg-emerald px-5 py-2.5 text-sm font-medium text-white shadow-xs transition-colors duration-150 hover:bg-emerald-hover"
+                  >
+                    View medicines
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  {phoneHref && (
+                    <a
+                      href={phoneHref}
+                      className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl border border-line-strong bg-surface px-5 py-2.5 text-sm font-medium text-accent shadow-xs transition-colors duration-150 hover:border-emerald hover:bg-accent-soft"
+                    >
+                      <Phone className="h-4 w-4 text-emerald" aria-hidden="true" />
+                      Call pharmacy
+                    </a>
+                  )}
+                </div>
+              </div>
 
-              {/* Medicine search */}
-              <form onSubmit={handleHeroSearch} className="mt-5 flex max-w-lg gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#606F66]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    aria-label="Search medicines"
-                    placeholder="Search medicines"
-                    className="min-h-[44px] w-full rounded-md border border-[#CCC6B8] bg-[#FFFFFF] py-2 pl-10 pr-3 text-sm text-[#17211C] placeholder:text-[#606F66] focus:border-[#0E6F56] focus:outline-none focus:ring-2 focus:ring-[#0E6F56]/15"
+              <div className="lg:col-span-6">
+                <div className="editorial-shadow overflow-hidden rounded-2xl border border-line bg-hero-mint">
+                  <img
+                    src={heroPharmacyImg}
+                    alt="Medicine blister strips, unbranded bottles, a stethoscope, and a small potted plant"
+                    width={1152}
+                    height={864}
+                    loading="eager"
+                    decoding="async"
+                    className="h-52 w-full object-cover sm:h-72 lg:h-[360px]"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#143A2E] px-4 text-sm font-medium text-[#FAF9F6] transition-colors duration-150 hover:bg-[#0E2B22]"
-                >
-                  Search
-                </button>
-              </form>
-
-              {/* Call and Directions actions */}
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                {phoneHref && (
-                  <a
-                    href={phoneHref}
-                    className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-md bg-[#143A2E] px-5 py-2 text-sm font-medium text-[#FAF9F6] transition-colors duration-150 hover:bg-[#0E2B22]"
-                  >
-                    <Phone className="h-4 w-4" aria-hidden="true" />
-                    Call
-                  </a>
-                )}
-                {directionsHref && (
-                  <a
-                    href={directionsHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-md border border-[#143A2E]/25 bg-[#FFFFFF] px-5 py-2 text-sm font-medium text-[#143A2E] transition-colors duration-150 hover:border-[#143A2E] hover:bg-[#F3F1EA]"
-                  >
-                    <Navigation className="h-4 w-4" aria-hidden="true" />
-                    Directions
-                  </a>
-                )}
               </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <div className="editorial-shadow relative h-[280px] overflow-hidden rounded-xl border border-[#DDD8CB] bg-[#E3DED1] sm:h-[340px] lg:h-[385px]">
-                {enable3D ? (
-                  <SceneErrorBoundary fallback={<CapsuleFallbackIllustration />}>
-                    <Suspense fallback={<CapsuleFallbackIllustration />}>
-                      <CapsuleShowcase3D />
-                    </Suspense>
-                  </SceneErrorBoundary>
-                ) : (
-                  <CapsuleFallbackIllustration />
-                )}
-              </div>
-            </div>
+            {/* Quick-access icon cards linking strictly to existing pages/sections */}
+            <nav
+              aria-label="Quick pharmacy links"
+              className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:mt-8 lg:grid-cols-5"
+            >
+              {quickCards.map((card, idx) => {
+                const Icon = card.icon;
+                return (
+                  <a
+                    key={card.id}
+                    href={card.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleCardNavigate(card.href);
+                    }}
+                    className={`card-shadow group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald/45 hover:bg-accent-soft/45 ${
+                      idx === quickCards.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                    }`}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-emerald transition-colors group-hover:bg-emerald group-hover:text-white">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-accent">
+                        {card.label}
+                      </span>
+                      <span className="block truncate text-xs text-ink-subtle">
+                        {card.subtitle}
+                      </span>
+                    </span>
+                  </a>
+                );
+              })}
+            </nav>
           </div>
         </section>
 
         {/* 3. Trust strip — deep forest green contrast band, each licence on its own line */}
-        <section id="licence" className="bg-[#143A2E] text-[#FAF9F6]">
-          <dl className="mx-auto grid max-w-[1200px] divide-y divide-[#FAF9F6]/15 px-4 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <section id="licence" className="bg-accent text-canvas">
+          <dl className="mx-auto grid max-w-[1200px] divide-y divide-canvas/15 px-4 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0">
             <div className="py-4 md:pr-8">
               <dt className="text-xs font-medium tracking-wide text-[#B7C9C0]">
                 Drug licence
               </dt>
-              <dd className="mt-1 font-mono text-sm font-medium text-[#FAF9F6] tabular-nums">
+              <dd className="mt-1 font-mono text-sm font-medium text-canvas tabular-nums">
                 {licences.length > 0 ? (
                   <span className="flex flex-col gap-0.5">
                     {licences.map((lic) => (
@@ -268,7 +363,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
               <dt className="text-xs font-medium tracking-wide text-[#B7C9C0]">
                 Pharmacist
               </dt>
-              <dd className="mt-1 text-sm font-medium text-[#FAF9F6]">
+              <dd className="mt-1 text-sm font-medium text-canvas">
                 {primaryPharmacist ? (
                   <>
                     <span>{primaryPharmacist.full_name}</span>
@@ -288,7 +383,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
               <dt className="text-xs font-medium tracking-wide text-[#B7C9C0]">
                 Last stock update
               </dt>
-              <dd className="mt-1 font-mono text-sm font-medium text-[#FAF9F6] tabular-nums">
+              <dd className="mt-1 font-mono text-sm font-medium text-canvas tabular-nums">
                 {profile.last_stock_published_at
                   ? formatShortDate(profile.last_stock_published_at)
                   : 'Not updated yet'}
@@ -298,14 +393,14 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
         </section>
 
         {/* 4. Medicine availability */}
-        <section id="medicines" className="bg-[#FAF9F6]">
+        <section id="medicines" className="bg-canvas">
           <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:py-12">
-            <div className="flex flex-col gap-4 border-b border-[#D8D4C7] pb-5 md:flex-row md:items-end md:justify-between">
+            <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
               <div>
-                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[#143A2E] sm:text-3xl">
+                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-accent sm:text-3xl">
                   Medicine availability
                 </h2>
-                <p className="mt-1.5 text-sm text-[#43524A]">
+                <p className="mt-1.5 text-sm text-ink-muted">
                   Availability may change. Please call to confirm.
                 </p>
               </div>
@@ -316,7 +411,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                   e.preventDefault();
                   navigate(medicinesPath);
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-[#143A2E] underline decoration-[#0E6F56]/50 underline-offset-4 transition-colors hover:text-[#0E6F56] hover:decoration-[#0E6F56] shrink-0"
+                className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-accent underline decoration-emerald/50 underline-offset-4 transition-colors hover:text-emerald hover:decoration-emerald shrink-0"
               >
                 {medicines.length > 0 ? `View all medicines (${medicines.length})` : 'View medicines page'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -324,23 +419,23 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
             </div>
 
             {medicines.length === 0 ? (
-              <div className="mt-5 flex flex-col items-start justify-between gap-3 border-b border-[#E2E0D6] pb-6 sm:flex-row sm:items-center">
-                <p className="text-sm text-[#43524A]">
+              <div className="mt-5 flex flex-col items-start justify-between gap-3 border-b border-line pb-6 sm:flex-row sm:items-center">
+                <p className="text-sm text-ink-muted">
                   {NOT_PUBLISHED_TEXT}.
                 </p>
                 {phoneHref && (
                   <a
                     href={phoneHref}
-                    className="inline-flex min-h-[38px] items-center gap-2 text-sm font-medium text-[#143A2E] underline decoration-[#0E6F56]/50 underline-offset-4 hover:decoration-[#0E6F56]"
+                    className="inline-flex min-h-[38px] items-center gap-2 text-sm font-medium text-accent underline decoration-emerald/50 underline-offset-4 hover:decoration-emerald"
                   >
-                    <Phone className="h-4 w-4 text-[#0E6F56]" aria-hidden="true" />
+                    <Phone className="h-4 w-4 text-emerald" aria-hidden="true" />
                     Call {profile.phone}
                   </a>
                 )}
               </div>
             ) : (
               <>
-                <ul className="divide-y divide-[#E2E0D6] border-b border-[#E2E0D6]">
+                <ul className="divide-y divide-line border-b border-line">
                   {featuredList.map((med) => {
                     const mrpLabel = formatMrpLabel(med.mrp);
                     return (
@@ -349,11 +444,10 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                         className="flex flex-col gap-1.5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                       >
                         <div className="min-w-0">
-                          <p className="font-display text-lg font-medium text-[#143A2E]">
-                            {med.medicine_name}
-                            {med.strength ? ` ${med.strength}` : ''}
+                          <p className="font-display text-lg font-medium text-accent">
+                            {formatMedicineHeading(med.medicine_name, med.strength)}
                           </p>
-                          <p className="mt-0.5 text-sm text-[#43524A]">
+                          <p className="mt-0.5 text-sm text-ink-muted">
                             {[med.generic_name, med.dosage_form, med.pack_unit]
                               .filter(Boolean)
                               .join(' · ') || med.brand_name || 'General item'}
@@ -365,7 +459,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                             {formatAvailabilityLabel(med.availability_status)}
                           </span>
                           {mrpLabel && (
-                            <span className="font-mono text-xs text-[#606F66] tabular-nums">
+                            <span className="font-mono text-xs text-ink-subtle tabular-nums">
                               {mrpLabel}
                             </span>
                           )}
@@ -382,7 +476,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                       e.preventDefault();
                       navigate(medicinesPath);
                     }}
-                    className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-[#143A2E] underline decoration-[#0E6F56]/50 underline-offset-4 transition-colors hover:text-[#0E6F56] hover:decoration-[#0E6F56]"
+                    className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-accent underline decoration-emerald/50 underline-offset-4 transition-colors hover:text-emerald hover:decoration-emerald"
                   >
                     Browse and search all medicines
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -395,14 +489,14 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
 
         {/* 5. Pharmacist */}
         {hasPharmacistSection && (
-          <section id="pharmacist" className="border-t border-[#E2E0D6] bg-[#FFFFFF]">
+          <section id="pharmacist" className="border-t border-line bg-surface">
             <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:py-12">
               <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
                 <div className="lg:col-span-4">
-                  <p className="text-xs font-medium tracking-wide text-[#0E6F56]">
+                  <p className="text-xs font-medium tracking-wide text-emerald">
                     Our pharmacist
                   </p>
-                  <h2 className="mt-1.5 font-display text-2xl font-medium tracking-[-0.02em] text-[#143A2E] sm:text-3xl">
+                  <h2 className="mt-1.5 font-display text-2xl font-medium tracking-[-0.02em] text-accent sm:text-3xl">
                     Meet the pharmacist
                   </h2>
                 </div>
@@ -422,27 +516,27 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                             src={photoSrc}
                             alt={`Portrait of ${ph.full_name}`}
                             referrerPolicy="no-referrer"
-                            className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-[#E2E0D6] sm:h-24 sm:w-24"
+                            className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-line sm:h-24 sm:w-24"
                           />
                         ) : (
                           <div
                             aria-hidden="true"
-                            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#143A2E] font-display text-xl font-medium text-[#FAF9F6] sm:h-20 sm:w-20 sm:text-2xl"
+                            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-accent font-display text-xl font-medium text-canvas sm:h-20 sm:w-20 sm:text-2xl"
                           >
                             {ph.full_name.slice(0, 1).toUpperCase()}
                           </div>
                         )}
 
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-display text-lg font-medium leading-snug text-[#143A2E] sm:text-2xl">
+                          <h3 className="font-display text-lg font-medium leading-snug text-accent sm:text-2xl">
                             {ph.full_name}
                           </h3>
-                          <p className="mt-0.5 text-sm font-medium text-[#0E6F56]">
+                          <p className="mt-0.5 text-sm font-medium text-emerald">
                             {[ph.designation, publicQualification].filter(Boolean).join(' · ') ||
                               'Registered Pharmacist'}
                           </p>
                           {(ph.registration_number || ph.registration_council) && (
-                            <p className="mt-1.5 font-mono text-xs text-[#43524A] tabular-nums">
+                            <p className="mt-1.5 font-mono text-xs text-ink-muted tabular-nums">
                               {[
                                 ph.registration_number ? `Reg. ${ph.registration_number}` : null,
                                 ph.registration_council,
@@ -452,7 +546,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                             </p>
                           )}
                           {ph.professional_bio && (
-                            <p className="mt-2.5 max-w-2xl text-sm leading-[1.6] text-[#43524A]">
+                            <p className="mt-2.5 max-w-2xl text-sm leading-[1.6] text-ink-muted">
                               {ph.professional_bio}
                             </p>
                           )}
@@ -467,7 +561,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                         e.preventDefault();
                         navigate(`/p/${encodedSlug}/pharmacist`);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-[#143A2E] underline decoration-[#0E6F56]/50 underline-offset-4 hover:text-[#0E6F56] hover:decoration-[#0E6F56]"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-accent underline decoration-emerald/50 underline-offset-4 hover:text-emerald hover:decoration-emerald"
                     >
                       View pharmacist details
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -481,30 +575,30 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
 
         {/* 5b. Published Price Lists (shown strictly when published) */}
         {priceLists.length > 0 && (
-          <section id="price-lists" className="border-t border-[#E2E0D6] bg-[#FFFFFF]">
+          <section id="price-lists" className="border-t border-line bg-surface">
             <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:py-12">
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-4">
-                  <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[#143A2E] sm:text-3xl">
+                  <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-accent sm:text-3xl">
                     Price lists
                   </h2>
-                  <p className="mt-2 text-sm text-[#43524A]">
+                  <p className="mt-2 text-sm text-ink-muted">
                     Price reference only. Availability not confirmed.
                   </p>
                 </div>
                 <div className="lg:col-span-8">
                   {downloadNote && (
-                    <p className="mb-3 text-xs text-[#43524A]">{downloadNote}</p>
+                    <p className="mb-3 text-xs text-ink-muted">{downloadNote}</p>
                   )}
-                  <div className="divide-y divide-[#E2E0D6] border-t border-b border-[#E2E0D6]">
+                  <div className="divide-y divide-line border-t border-b border-line">
                     {priceLists.map((pl) => (
                       <div
                         key={pl.id}
                         className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div>
-                          <h3 className="text-sm font-medium text-[#17211C]">{pl.title}</h3>
-                          <p className="mt-0.5 text-xs text-[#606F66]">
+                          <h3 className="text-sm font-medium text-ink">{pl.title}</h3>
+                          <p className="mt-0.5 text-xs text-ink-subtle">
                             {[
                               pl.source_name,
                               pl.effective_date
@@ -515,7 +609,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                               .join(' · ')}
                           </p>
                           {pl.premises_display_confirmed && (
-                            <p className="mt-1 text-xs font-medium text-[#0E6F56]">
+                            <p className="mt-1 text-xs font-medium text-emerald">
                               Displayed at the pharmacy counter
                             </p>
                           )}
@@ -525,7 +619,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                             type="button"
                             disabled={downloadingId === pl.id}
                             onClick={() => handlePriceListDownload(pl.id)}
-                            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-md border border-[#CCC6B8] bg-[#FAF9F6] px-3.5 py-1.5 text-xs font-medium text-[#143A2E] hover:border-[#143A2E] disabled:opacity-60"
+                            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-md border border-line-strong bg-canvas px-3.5 py-1.5 text-xs font-medium text-accent hover:border-accent disabled:opacity-60"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             {downloadingId === pl.id ? 'Preparing…' : 'Download'}
@@ -541,10 +635,10 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
         )}
 
         {/* 6. Visit us — two columns from 1024px up */}
-        <section id="visit" className="bg-[#143A2E] text-[#FAF9F6]">
+        <section id="visit" className="bg-accent text-canvas">
           <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-12">
             <div className="lg:col-span-7">
-              <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[#FAF9F6] sm:text-3xl">
+              <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-canvas sm:text-3xl">
                 Visit us
               </h2>
 
@@ -554,7 +648,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                     <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#9CC5B5]" aria-hidden="true" />
                     <div>
                       <dt className="text-xs font-medium text-[#B7C9C0]">Address</dt>
-                      <dd className="mt-0.5 text-sm leading-relaxed text-[#FAF9F6] sm:text-base">
+                      <dd className="mt-0.5 text-sm leading-relaxed text-canvas sm:text-base">
                         {fullAddress}
                       </dd>
                     </div>
@@ -566,7 +660,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                     <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#9CC5B5]" aria-hidden="true" />
                     <div>
                       <dt className="text-xs font-medium text-[#B7C9C0]">Hours</dt>
-                      <dd className="mt-1 space-y-0.5 text-sm text-[#FAF9F6]">
+                      <dd className="mt-1 space-y-0.5 text-sm text-canvas">
                         {hoursRows.map((row) => (
                           <div key={row.label} className="flex flex-wrap gap-x-4">
                             <span className="min-w-[84px] text-[#C5D6CE]">{row.label}</span>
@@ -587,12 +681,12 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                         {phoneHref ? (
                           <a
                             href={phoneHref}
-                            className="font-mono text-base text-[#FAF9F6] underline decoration-[#FAF9F6]/35 underline-offset-4 tabular-nums hover:decoration-[#FAF9F6]"
+                            className="font-mono text-base text-canvas underline decoration-canvas/35 underline-offset-4 tabular-nums hover:decoration-canvas"
                           >
                             {profile.phone}
                           </a>
                         ) : (
-                          <span className="font-mono text-base text-[#FAF9F6] tabular-nums">
+                          <span className="font-mono text-base text-canvas tabular-nums">
                             {profile.phone}
                           </span>
                         )}
@@ -606,7 +700,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                 {phoneHref && (
                   <a
                     href={phoneHref}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#FAF9F6] px-5 py-2 text-sm font-medium text-[#143A2E] transition-colors duration-150 hover:bg-[#EAE6DC]"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-canvas px-5 py-2 text-sm font-medium text-accent transition-colors duration-150 hover:bg-accent-soft"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     Call pharmacy
@@ -617,7 +711,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                     href={directionsHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-[#FAF9F6]/35 px-5 py-2 text-sm font-medium text-[#FAF9F6] transition-colors duration-150 hover:border-[#FAF9F6] hover:bg-[#FAF9F6]/10"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-canvas/35 px-5 py-2 text-sm font-medium text-canvas transition-colors duration-150 hover:border-canvas hover:bg-canvas/10"
                   >
                     <Navigation className="h-4 w-4" aria-hidden="true" />
                     Get directions

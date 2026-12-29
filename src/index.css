@@ -5,23 +5,27 @@
   --font-sans: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* 60-30-10 Healthcare Brand Palette: Soft Ivory, White, Forest Green & Emerald */
-  --color-canvas: #faf9f6;
+  /* Public Pharmacy Theme: White & Off-White, Fresh Emerald, Deep Green & Soft Mint */
+  --color-canvas: #f7faf8;
   --color-surface: #ffffff;
-  --color-surface-warm: #f3f1ea;
-  --color-ink: #17211c;
-  --color-ink-muted: #43524a;
-  --color-ink-subtle: #606f66;
-  --color-line: #e2e0d6;
-  --color-line-strong: #cfccc0;
-  --color-accent: #143a2e;
-  --color-accent-hover: #0e2b22;
-  --color-emerald: #0e6f56;
-  --color-emerald-hover: #0a5844;
-  --color-accent-soft: #eef4f1;
+  --color-surface-warm: #eef6f2;
+  --color-hero-mint: #ebf7f1;
+  --color-ink: #11221b;
+  --color-ink-muted: #3b5247;
+  --color-ink-subtle: #526a5e;
+  --color-line: #dce9e2;
+  --color-line-strong: #c2d8cd;
+  --color-accent: #0c3b2e;
+  --color-accent-hover: #082a21;
+  --color-footer: #08281f;
+  --color-emerald: #047857;
+  --color-emerald-hover: #065f46;
+  --color-emerald-bright: #10b981;
+  --color-accent-soft: #e6f4ec;
 
-  --shadow-editorial: 0 1px 2px rgba(20, 58, 46, 0.04), 0 12px 32px rgba(20, 58, 46, 0.06);
-  --shadow-control: 0 1px 2px rgba(20, 58, 46, 0.08);
+  --shadow-editorial: 0 2px 6px rgba(12, 59, 46, 0.04), 0 14px 34px rgba(12, 59, 46, 0.07);
+  --shadow-card: 0 1px 3px rgba(12, 59, 46, 0.05), 0 6px 18px rgba(12, 59, 46, 0.04);
+  --shadow-control: 0 1px 2px rgba(12, 59, 46, 0.07);
 }
 
 @layer base {
@@ -58,6 +62,14 @@
 
 .editorial-shadow {
   box-shadow: var(--shadow-editorial);
+}
+
+.card-shadow {
+  box-shadow: var(--shadow-card);
+}
+
+.hero-mint-bg {
+  background: linear-gradient(135deg, #f3faf6 0%, #ebf7f1 52%, #f9fcfa 100%);
 }
 
 @keyframes subtleRise {

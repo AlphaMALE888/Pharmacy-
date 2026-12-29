@@ -38,9 +38,6 @@ export default defineConfig(() => {
         'lucide-react',
         '@supabase/supabase-js',
         'qrcode',
-        'three',
-        'three/addons/controls/OrbitControls.js',
-        'three/addons/environments/RoomEnvironment.js',
       ],
     },
     resolve: {

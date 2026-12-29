@@ -5,6 +5,7 @@ import {
   NOT_PUBLISHED_TEXT,
   buildPharmacyNavLinks,
   buildQrTargetUrl,
+  formatMedicineHeading,
   formatMrpLabel,
   formatOperatingHours,
   formatPharmacyAddress,
@@ -81,7 +82,7 @@ export function PharmacyDisclosureView({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#17211C] print:bg-[#FFFFFF]">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink print:bg-surface">
       <PublicHeader
         pharmacyName={profile.name}
         homeHref={homeHref}
@@ -93,17 +94,17 @@ export function PharmacyDisclosureView({
 
       <main className="mx-auto w-full max-w-[1000px] flex-1 px-4 py-8 sm:px-6 lg:py-10 print:max-w-none print:px-0 print:py-4">
         {/* Document header */}
-        <section className="border-b border-[#143A2E]/25 pb-6">
+        <section className="border-b border-accent/25 pb-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[#0E6F56]">
+              <p className="text-xs font-medium text-emerald">
                 {profile.pharmacy_type === 'hospital' ? 'Hospital pharmacy' : 'Retail pharmacy'}
               </p>
-              <h1 className="mt-1 font-display text-3xl font-medium tracking-[-0.025em] text-[#143A2E] sm:text-4xl">
+              <h1 className="mt-1 font-display text-3xl font-medium tracking-[-0.025em] text-accent sm:text-4xl">
                 {profile.name}
               </h1>
               {profile.introduction && (
-                <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#43524A]">
+                <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
                   {profile.introduction}
                 </p>
               )}
@@ -112,7 +113,7 @@ export function PharmacyDisclosureView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="no-print inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-md border border-[#143A2E]/25 bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#143A2E] transition-colors hover:border-[#143A2E] hover:bg-[#F3F1EA]"
+              className="no-print inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-md border border-accent/25 bg-surface px-4 py-2 text-sm font-medium text-accent transition-colors hover:border-accent hover:bg-surface-warm"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               Print page
@@ -121,33 +122,33 @@ export function PharmacyDisclosureView({
 
           <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-xs text-[#606F66]">Licence holder</dt>
-              <dd className="mt-0.5 font-medium text-[#17211C]">
+              <dt className="text-xs text-ink-subtle">Licence holder</dt>
+              <dd className="mt-0.5 font-medium text-ink">
                 {profile.licence_holder_name || NOT_PUBLISHED_TEXT}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-[#606F66]">Address</dt>
-              <dd className="mt-0.5 text-[#17211C]">
+              <dt className="text-xs text-ink-subtle">Address</dt>
+              <dd className="mt-0.5 text-ink">
                 {fullAddress || NOT_PUBLISHED_TEXT}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-[#606F66]">Contact</dt>
-              <dd className="mt-0.5 font-mono text-sm text-[#17211C] tabular-nums">
+              <dt className="text-xs text-ink-subtle">Contact</dt>
+              <dd className="mt-0.5 font-mono text-sm text-ink tabular-nums">
                 {profile.phone || NOT_PUBLISHED_TEXT}
               </dd>
               {profile.email && (
-                <dd className="mt-0.5 text-xs text-[#43524A]">{profile.email}</dd>
+                <dd className="mt-0.5 text-xs text-ink-muted">{profile.email}</dd>
               )}
             </div>
             <div>
-              <dt className="text-xs text-[#606F66]">Last stock update</dt>
+              <dt className="text-xs text-ink-subtle">Last stock update</dt>
               <dd
                 className={
                   profile.last_stock_published_at
-                    ? 'mt-0.5 font-mono text-sm font-medium text-[#143A2E] tabular-nums'
-                    : 'mt-0.5 text-sm text-[#43524A]'
+                    ? 'mt-0.5 font-mono text-sm font-medium text-accent tabular-nums'
+                    : 'mt-0.5 text-sm text-ink-muted'
                 }
               >
                 {profile.last_stock_published_at
@@ -158,12 +159,12 @@ export function PharmacyDisclosureView({
           </dl>
 
           {hoursRows.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#43524A]">
-              <span className="font-medium text-[#606F66]">Hours:</span>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-muted">
+              <span className="font-medium text-ink-subtle">Hours:</span>
               {hoursRows.map((row) => (
                 <span key={row.label} className="inline-flex gap-1.5 tabular-nums">
                   <span>{row.label}:</span>
-                  <span className="font-mono text-[#17211C]">{row.value}</span>
+                  <span className="font-mono text-ink">{row.value}</span>
                 </span>
               ))}
             </div>
@@ -171,25 +172,25 @@ export function PharmacyDisclosureView({
         </section>
 
         {/* Drug licences */}
-        <section className="border-b border-[#E2E0D6] py-7">
-          <h2 className="font-display text-xl font-medium text-[#143A2E]">
+        <section className="border-b border-line py-7">
+          <h2 className="font-display text-xl font-medium text-accent">
             Drug licences
           </h2>
           {licences.length === 0 ? (
-            <p className="mt-2.5 text-sm text-[#43524A]">{NOT_PUBLISHED_TEXT}.</p>
+            <p className="mt-2.5 text-sm text-ink-muted">{NOT_PUBLISHED_TEXT}.</p>
           ) : (
             <>
-              <div className="mt-4 divide-y divide-[#E2E0D6] rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:hidden print:hidden">
+              <div className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface md:hidden print:hidden">
                 {licences.map((lic) => (
                   <article key={lic.id} className="space-y-1.5 p-4 text-sm">
-                    <p className="font-mono text-sm font-medium text-[#143A2E] tabular-nums whitespace-nowrap">
+                    <p className="font-mono text-sm font-medium text-accent tabular-nums whitespace-nowrap">
                       {lic.licence_number}
                     </p>
-                    <p className="font-medium text-[#0E6F56]">{lic.licence_type}</p>
-                    <p className="text-xs text-[#43524A]">
+                    <p className="font-medium text-emerald">{lic.licence_type}</p>
+                    <p className="text-xs text-ink-muted">
                       {lic.issuing_authority || NOT_PUBLISHED_TEXT}
                     </p>
-                    <p className="font-mono text-xs text-[#606F66] tabular-nums">
+                    <p className="font-mono text-xs text-ink-subtle tabular-nums">
                       Issued: {lic.issued_date ? formatShortDate(lic.issued_date) : NOT_PUBLISHED_TEXT}
                       {' · '}
                       Valid until: {lic.expiry_date ? formatShortDate(lic.expiry_date) : NOT_PUBLISHED_TEXT}
@@ -197,9 +198,9 @@ export function PharmacyDisclosureView({
                   </article>
                 ))}
               </div>
-              <div className="mt-4 hidden overflow-x-auto rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:block print:block">
+              <div className="mt-4 hidden overflow-x-auto rounded-lg border border-line bg-surface md:block print:block">
                 <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-                  <thead className="border-b border-[#E2E0D6] bg-[#F3F1EA] text-xs font-medium text-[#43524A]">
+                  <thead className="border-b border-line bg-surface-warm text-xs font-medium text-ink-muted">
                     <tr>
                       <th className="px-4 py-2.5">Licence number</th>
                       <th className="px-4 py-2.5">Type</th>
@@ -208,20 +209,20 @@ export function PharmacyDisclosureView({
                       <th className="px-4 py-2.5">Valid until</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E0D6]">
+                  <tbody className="divide-y divide-line">
                     {licences.map((lic) => (
                       <tr key={lic.id}>
-                        <td className="px-4 py-2.5 font-mono text-xs font-medium text-[#143A2E] tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono text-xs font-medium text-accent tabular-nums whitespace-nowrap">
                           {lic.licence_number}
                         </td>
-                        <td className="px-4 py-2.5 text-[#17211C]">{lic.licence_type}</td>
-                        <td className="px-4 py-2.5 text-[#43524A]">
+                        <td className="px-4 py-2.5 text-ink">{lic.licence_type}</td>
+                        <td className="px-4 py-2.5 text-ink-muted">
                           {lic.issuing_authority || NOT_PUBLISHED_TEXT}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-[#43524A] tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
                           {lic.issued_date ? formatShortDate(lic.issued_date) : NOT_PUBLISHED_TEXT}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-[#43524A] tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
                           {lic.expiry_date ? formatShortDate(lic.expiry_date) : NOT_PUBLISHED_TEXT}
                         </td>
                       </tr>
@@ -234,14 +235,14 @@ export function PharmacyDisclosureView({
         </section>
 
         {/* Pharmacists */}
-        <section className="border-b border-[#E2E0D6] py-7">
-          <h2 className="font-display text-xl font-medium text-[#143A2E]">
+        <section className="border-b border-line py-7">
+          <h2 className="font-display text-xl font-medium text-accent">
             Pharmacists
           </h2>
           {pharmacists.length === 0 ? (
-            <p className="mt-2.5 text-sm text-[#43524A]">{NOT_PUBLISHED_TEXT}.</p>
+            <p className="mt-2.5 text-sm text-ink-muted">{NOT_PUBLISHED_TEXT}.</p>
           ) : (
-            <div className="mt-4 divide-y divide-[#E2E0D6] border-t border-b border-[#E2E0D6] bg-[#FFFFFF] px-4 sm:rounded-lg sm:border">
+            <div className="mt-4 divide-y divide-line border-t border-b border-line bg-surface px-4 sm:rounded-lg sm:border">
               {pharmacists.map((ph) => {
                 const photoSrc = getPharmacistPublicPhoto(ph);
                 const publicQualification = getPharmacistPublicQualification(ph);
@@ -253,27 +254,27 @@ export function PharmacyDisclosureView({
                         src={photoSrc}
                         alt={`Portrait of ${ph.full_name}`}
                         referrerPolicy="no-referrer"
-                        className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-[#E2E0D6]"
+                        className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-line"
                       />
                     ) : (
                       <div
                         aria-hidden="true"
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#143A2E] font-display text-lg font-medium text-[#FAF9F6]"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-accent font-display text-lg font-medium text-canvas"
                       >
                         {ph.full_name.slice(0, 1).toUpperCase()}
                       </div>
                     )}
 
                     <div className="min-w-0 flex-1 text-sm">
-                      <h3 className="font-display text-base font-medium text-[#143A2E]">
+                      <h3 className="font-display text-base font-medium text-accent">
                         {ph.full_name}
                       </h3>
-                      <p className="mt-0.5 text-xs font-medium text-[#0E6F56]">
+                      <p className="mt-0.5 text-xs font-medium text-emerald">
                         {[ph.designation || 'Registered Pharmacist', publicQualification]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
-                      <p className="mt-1 font-mono text-xs text-[#43524A] tabular-nums">
+                      <p className="mt-1 font-mono text-xs text-ink-muted tabular-nums">
                         Reg. {ph.registration_number || NOT_PUBLISHED_TEXT}
                         {ph.registration_council ? ` · ${ph.registration_council}` : ''}
                       </p>
@@ -286,18 +287,18 @@ export function PharmacyDisclosureView({
         </section>
 
         {/* Weekly medicine stock */}
-        <section className="border-b border-[#E2E0D6] py-7">
+        <section className="border-b border-line py-7">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-            <h2 className="font-display text-xl font-medium text-[#143A2E]">
+            <h2 className="font-display text-xl font-medium text-accent">
               Weekly medicine stock
             </h2>
-            <p className="text-xs text-[#606F66]">
+            <p className="text-xs text-ink-subtle">
               Last updated:{' '}
               <span
                 className={
                   profile.last_stock_published_at
-                    ? 'font-mono text-[#17211C] tabular-nums'
-                    : 'text-[#43524A]'
+                    ? 'font-mono text-ink tabular-nums'
+                    : 'text-ink-muted'
                 }
               >
                 {profile.last_stock_published_at
@@ -306,36 +307,35 @@ export function PharmacyDisclosureView({
               </span>
             </p>
           </div>
-          <p className="mt-1.5 text-sm text-[#43524A]">
+          <p className="mt-1.5 text-sm text-ink-muted">
             Availability may change. Please call to confirm.
           </p>
 
           {medicines.length === 0 ? (
-            <p className="mt-3 text-sm text-[#43524A]">{NOT_PUBLISHED_TEXT}.</p>
+            <p className="mt-3 text-sm text-ink-muted">{NOT_PUBLISHED_TEXT}.</p>
           ) : (
             <>
-              <div className="mt-4 divide-y divide-[#E2E0D6] rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:hidden print:hidden">
+              <div className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface md:hidden print:hidden">
                 {medicines.map((med) => {
                   const mrpLabel = formatMrpLabel(med.mrp);
                   return (
                     <article key={med.id} className="space-y-1 p-4 text-sm">
-                      <p className="font-medium text-[#17211C]">
-                        {med.medicine_name}
-                        {med.strength ? ` ${med.strength}` : ''}
+                      <p className="font-medium text-ink">
+                        {formatMedicineHeading(med.medicine_name, med.strength)}
                       </p>
-                      <p className="text-xs text-[#43524A]">
+                      <p className="text-xs text-ink-muted">
                         {[med.generic_name, med.dosage_form, med.pack_unit]
                           .filter(Boolean)
                           .join(' · ') || '—'}
                       </p>
-                      <p className="text-xs font-medium text-[#143A2E]">
+                      <p className="text-xs font-medium text-accent">
                         {formatAvailabilityLabel(med.availability_status)}
                         {profile.show_public_quantities && med.public_quantity !== null
                           ? ` · Qty: ${med.public_quantity}`
                           : ''}
                       </p>
                       {mrpLabel && (
-                        <p className="font-mono text-xs text-[#43524A] tabular-nums">
+                        <p className="font-mono text-xs text-ink-muted tabular-nums">
                           {mrpLabel}
                         </p>
                       )}
@@ -343,9 +343,9 @@ export function PharmacyDisclosureView({
                   );
                 })}
               </div>
-              <div className="mt-4 hidden overflow-x-auto rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:block print:block">
+              <div className="mt-4 hidden overflow-x-auto rounded-lg border border-line bg-surface md:block print:block">
               <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-                <thead className="border-b border-[#E2E0D6] bg-[#F3F1EA] text-xs font-medium text-[#43524A]">
+                <thead className="border-b border-line bg-surface-warm text-xs font-medium text-ink-muted">
                   <tr>
                     <th className="px-4 py-2.5">Medicine</th>
                     <th className="px-4 py-2.5">Generic / Form</th>
@@ -356,28 +356,27 @@ export function PharmacyDisclosureView({
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E0D6]">
+                <tbody className="divide-y divide-line">
                   {medicines.map((med) => {
                     const mrpLabel = formatMrpLabel(med.mrp);
                     return (
                       <tr key={med.id}>
-                        <td className="px-4 py-2.5 font-medium text-[#17211C]">
-                          {med.medicine_name}
-                          {med.strength ? ` ${med.strength}` : ''}
+                        <td className="px-4 py-2.5 font-medium text-ink">
+                          {formatMedicineHeading(med.medicine_name, med.strength)}
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-[#43524A]">
+                        <td className="px-4 py-2.5 text-xs text-ink-muted">
                           {[med.generic_name, med.dosage_form, med.pack_unit]
                             .filter(Boolean)
                             .join(' · ') || '—'}
                         </td>
-                        <td className="px-4 py-2.5 text-xs font-medium text-[#17211C] whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-xs font-medium text-ink whitespace-nowrap">
                           {formatAvailabilityLabel(med.availability_status)}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-[#43524A] tabular-nums">
+                        <td className="px-4 py-2.5 font-mono text-xs text-ink-muted tabular-nums">
                           {mrpLabel || '—'}
                         </td>
                         {profile.show_public_quantities && (
-                          <td className="px-4 py-2.5 text-right font-mono text-xs text-[#43524A] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-xs text-ink-muted tabular-nums">
                             {med.public_quantity ?? '—'}
                           </td>
                         )}
@@ -393,25 +392,25 @@ export function PharmacyDisclosureView({
 
         {/* Hospital pricing (PTR / PTC) — hospital pharmacies ONLY */}
         {showHospitalPricing && (
-          <section className="border-b border-[#E2E0D6] py-7">
-            <h2 className="font-display text-xl font-medium text-[#143A2E]">
+          <section className="border-b border-line py-7">
+            <h2 className="font-display text-xl font-medium text-accent">
               Hospital pricing (PTR / PTC)
             </h2>
             {hospitalPricing.length === 0 ? (
-              <p className="mt-2.5 text-sm text-[#43524A]">{NOT_PUBLISHED_TEXT}.</p>
+              <p className="mt-2.5 text-sm text-ink-muted">{NOT_PUBLISHED_TEXT}.</p>
             ) : (
               <>
-                <div className="mt-4 divide-y divide-[#E2E0D6] rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:hidden print:hidden">
+                <div className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface md:hidden print:hidden">
                   {hospitalPricing.map((row) => (
                     <article key={row.id} className="space-y-1 p-4 text-sm">
-                      <p className="font-medium text-[#17211C]">{row.brand_name || '—'}</p>
+                      <p className="font-medium text-ink">{row.brand_name || '—'}</p>
                       {row.generic_name && (
-                        <p className="text-xs text-[#43524A]">{row.generic_name}</p>
+                        <p className="text-xs text-ink-muted">{row.generic_name}</p>
                       )}
-                      <p className="text-xs text-[#606F66]">
+                      <p className="text-xs text-ink-subtle">
                         {[row.manufacturer_name, row.pack_unit].filter(Boolean).join(' · ') || '—'}
                       </p>
-                      <p className="font-mono text-xs text-[#17211C] tabular-nums">
+                      <p className="font-mono text-xs text-ink tabular-nums">
                         PTR: {row.ptr !== null ? `₹${row.ptr.toFixed(2)}` : '—'}
                         {' · '}
                         PTC: {row.ptc !== null ? `₹${row.ptc.toFixed(2)}` : '—'}
@@ -419,9 +418,9 @@ export function PharmacyDisclosureView({
                     </article>
                   ))}
                 </div>
-                <div className="mt-4 hidden overflow-x-auto rounded-lg border border-[#E2E0D6] bg-[#FFFFFF] md:block print:block">
+                <div className="mt-4 hidden overflow-x-auto rounded-lg border border-line bg-surface md:block print:block">
                   <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-                    <thead className="border-b border-[#E2E0D6] bg-[#F3F1EA] text-xs font-medium text-[#43524A]">
+                    <thead className="border-b border-line bg-surface-warm text-xs font-medium text-ink-muted">
                       <tr>
                         <th className="px-4 py-2.5">Brand / Generic</th>
                         <th className="px-4 py-2.5">Manufacturer</th>
@@ -430,25 +429,25 @@ export function PharmacyDisclosureView({
                         <th className="px-4 py-2.5 text-right">PTC</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E0D6]">
+                    <tbody className="divide-y divide-line">
                       {hospitalPricing.map((row) => (
                         <tr key={row.id}>
-                          <td className="px-4 py-2.5 text-[#17211C]">
+                          <td className="px-4 py-2.5 text-ink">
                             <span className="font-medium">{row.brand_name || '—'}</span>
                             {row.generic_name && (
-                              <span className="block text-xs text-[#43524A]">{row.generic_name}</span>
+                              <span className="block text-xs text-ink-muted">{row.generic_name}</span>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 text-xs text-[#43524A]">
+                          <td className="px-4 py-2.5 text-xs text-ink-muted">
                             {row.manufacturer_name || '—'}
                           </td>
-                          <td className="px-4 py-2.5 text-xs text-[#43524A]">
+                          <td className="px-4 py-2.5 text-xs text-ink-muted">
                             {row.pack_unit || '—'}
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-xs text-[#17211C] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-xs text-ink tabular-nums">
                             {row.ptr !== null ? `₹${row.ptr.toFixed(2)}` : '—'}
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-xs text-[#17211C] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-xs text-ink tabular-nums">
                             {row.ptc !== null ? `₹${row.ptc.toFixed(2)}` : '—'}
                           </td>
                         </tr>
@@ -463,25 +462,25 @@ export function PharmacyDisclosureView({
 
         {/* Price lists (shown only when available) */}
         {priceLists.length > 0 && (
-          <section className="border-b border-[#E2E0D6] py-7">
-            <h2 className="font-display text-xl font-medium text-[#143A2E]">
+          <section className="border-b border-line py-7">
+            <h2 className="font-display text-xl font-medium text-accent">
               Price lists
             </h2>
-            <p className="mt-1 text-xs text-[#43524A]">
+            <p className="mt-1 text-xs text-ink-muted">
               Price reference only. Availability not confirmed.
             </p>
             {downloadMessage && (
-              <p className="mt-2 text-xs text-[#43524A]">{downloadMessage}</p>
+              <p className="mt-2 text-xs text-ink-muted">{downloadMessage}</p>
             )}
-            <div className="mt-4 divide-y divide-[#E2E0D6] rounded-lg border border-[#E2E0D6] bg-[#FFFFFF]">
+            <div className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface">
               {priceLists.map((pl) => (
                 <div
                   key={pl.id}
                   className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <h3 className="text-sm font-medium text-[#17211C]">{pl.title}</h3>
-                    <p className="mt-0.5 text-xs text-[#606F66]">
+                    <h3 className="text-sm font-medium text-ink">{pl.title}</h3>
+                    <p className="mt-0.5 text-xs text-ink-subtle">
                       {[
                         pl.source_name,
                         pl.effective_date ? `Effective ${formatShortDate(pl.effective_date)}` : null,
@@ -497,7 +496,7 @@ export function PharmacyDisclosureView({
                         .join(' · ')}
                     </p>
                     {pl.premises_display_confirmed && (
-                      <p className="mt-1 text-xs font-medium text-[#0E6F56]">
+                      <p className="mt-1 text-xs font-medium text-emerald">
                         Displayed at the pharmacy counter
                       </p>
                     )}
@@ -507,7 +506,7 @@ export function PharmacyDisclosureView({
                       type="button"
                       disabled={downloadingId === pl.id}
                       onClick={() => handlePriceListDownload(pl.id)}
-                      className="no-print inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-md border border-[#CCC6B8] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#143A2E] hover:border-[#143A2E] disabled:opacity-60"
+                      className="no-print inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-accent hover:border-accent disabled:opacity-60"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       {downloadingId === pl.id ? 'Preparing…' : 'Download'}
@@ -523,13 +522,13 @@ export function PharmacyDisclosureView({
         {qrUrl && (
           <section className="flex flex-col items-center gap-3 py-8 text-center sm:flex-row sm:justify-between sm:text-left">
             <div>
-              <h2 className="font-display text-lg font-medium text-[#143A2E]">
+              <h2 className="font-display text-lg font-medium text-accent">
                 Permanent QR link
               </h2>
-              <p className="mt-1 text-xs text-[#43524A]">
+              <p className="mt-1 text-xs text-ink-muted">
                 Scan to open this summary page on your phone.
               </p>
-              <p className="mt-1 break-all font-mono text-[11px] text-[#606F66]">
+              <p className="mt-1 break-all font-mono text-[11px] text-ink-subtle">
                 {qrUrl}
               </p>
             </div>
