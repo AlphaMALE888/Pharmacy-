@@ -23,17 +23,17 @@ import {
   type ExistingCatalogueMedicine,
   type ImportDuplicateAction,
   type ImportReviewStatus,
-} from '../shared/priceListImportHelpers';
-import { authorizeCapability } from './authz';
-import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware';
-import { validateTenantStoragePath } from './mediaAccess';
+} from '../shared/priceListImportHelpers.js';
+import { authorizeCapability } from './authz.js';
+import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware.js';
+import { validateTenantStoragePath } from './mediaAccess.js';
 import {
   PriceListExtractionError,
   extractMedicinesFromPriceListBuffer,
-} from './priceListExtractor';
-import { createSlidingWindowRateLimiter } from './rateLimiter';
-import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers';
-import { getSupabaseAdminClient } from './supabase';
+} from './priceListExtractor.js';
+import { createSlidingWindowRateLimiter } from './rateLimiter.js';
+import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers.js';
+import { getSupabaseAdminClient } from './supabase.js';
 
 const extractUserBurstLimiter = createSlidingWindowRateLimiter({
   limit: 5,

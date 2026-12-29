@@ -23,20 +23,20 @@ import {
   extensionForImageMime,
   validateLicenceInput,
   validatePharmacistInput,
-} from '../shared/pharmacyDetailsHelpers';
+} from '../shared/pharmacyDetailsHelpers.js';
 import {
   authorizeCapability,
   isSuperAdmin,
   validatePharmacistProfilePatch,
   type AuthenticatedActor,
   type AuthzDecision,
-} from './authz';
+} from './authz.js';
 import {
   requireAuthenticatedActor,
   type AuthenticatedRequest,
-} from './authMiddleware';
-import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers';
-import { getSupabaseAdminClient } from './supabase';
+} from './authMiddleware.js';
+import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers.js';
+import { getSupabaseAdminClient } from './supabase.js';
 
 const rawImageParser = express.raw({
   type: ['image/jpeg', 'image/png', 'image/webp'],

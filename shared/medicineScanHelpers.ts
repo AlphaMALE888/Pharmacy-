@@ -4,7 +4,7 @@
  * Zero framework or database dependencies — shared across server, client, and tests.
  */
 
-import { classifyBatchExpiry, getTodayIstDateString, isValidIsoDate } from './stockHelpers';
+import { classifyBatchExpiry, getTodayIstDateString, isValidIsoDate } from './stockHelpers.js';
 
 export const MAX_SCAN_PHOTOS = 5;
 export const MAX_SCAN_PHOTO_BYTES = 5 * 1024 * 1024;

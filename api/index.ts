@@ -4,8 +4,8 @@
  */
 
 import 'dotenv/config';
-import { createApp } from '../server/app';
-import { assertProductionSessionSecretIfRequired } from '../server/sessionCookies';
+import { createApp } from '../server/app.js';
+import { assertProductionSessionSecretIfRequired } from '../server/sessionCookies.js';
 
 assertProductionSessionSecretIfRequired();
 

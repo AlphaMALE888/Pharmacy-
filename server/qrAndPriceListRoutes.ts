@@ -27,17 +27,17 @@ import {
   validatePriceListCreateInput,
   validatePriceListPatchInput,
   type PriceListStatus,
-} from '../shared/qrAndPriceListHelpers';
-import { authorizeCapability } from './authz';
+} from '../shared/qrAndPriceListHelpers.js';
+import { authorizeCapability } from './authz.js';
 import {
   requireAuthenticatedActor,
   type AuthenticatedRequest,
-} from './authMiddleware';
-import { resolveRequestSiteUrl } from './env';
-import { MAX_PUBLIC_SIGNED_URL_SECONDS, validateTenantStoragePath } from './mediaAccess';
-import { syncConfirmedPriceListItemsToCatalogue } from './priceListImportRoutes';
-import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers';
-import { getSupabaseAdminClient } from './supabase';
+} from './authMiddleware.js';
+import { resolveRequestSiteUrl } from './env.js';
+import { MAX_PUBLIC_SIGNED_URL_SECONDS, validateTenantStoragePath } from './mediaAccess.js';
+import { syncConfirmedPriceListItemsToCatalogue } from './priceListImportRoutes.js';
+import { isValidUuid, sanitizeSupabaseErrorMessage } from './routeHelpers.js';
+import { getSupabaseAdminClient } from './supabase.js';
 
 const PRICE_LIST_BUCKET = 'price-list-docs';
 

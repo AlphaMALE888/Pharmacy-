@@ -24,15 +24,15 @@ import {
   type BatchLike,
   type MedicineLike,
   type PublishedSnapshotRowLike,
-} from '../shared/stockHelpers';
-import { authorizeCapability } from './authz';
-import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware';
+} from '../shared/stockHelpers.js';
+import { authorizeCapability } from './authz.js';
+import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware.js';
 import {
   isValidUuid,
   sanitizeSupabaseErrorMessage,
   sanitizeText,
-} from './routeHelpers';
-import { getSupabaseAdminClient, getSupabaseUserClient } from './supabase';
+} from './routeHelpers.js';
+import { getSupabaseAdminClient, getSupabaseUserClient } from './supabase.js';
 
 const MEDICINE_SELECT_COLUMNS =
   'id, pharmacy_id, medicine_name, brand_name, generic_name, manufacturer_name, strength, dosage_form, category, pack_unit, mrp, low_stock_threshold, draft_availability_status, status_override_reason, show_publicly, is_featured, is_archived, archived_at, created_at, updated_at';

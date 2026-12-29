@@ -35,26 +35,26 @@ import {
   type ExistingBatchForMatch,
   type ExistingMedicineForMatch,
   type ScannedFieldKey,
-} from '../shared/medicineScanHelpers';
+} from '../shared/medicineScanHelpers.js';
 import {
   getTodayIstDateString,
   validateBatchInput,
   validateMedicineInput,
-} from '../shared/stockHelpers';
-import { authorizeCapability } from './authz';
-import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware';
+} from '../shared/stockHelpers.js';
+import { authorizeCapability } from './authz.js';
+import { requireAuthenticatedActor, type AuthenticatedRequest } from './authMiddleware.js';
 import {
   GeminiScanError,
   SCANNER_MODEL,
   scanMedicinePhotosWithGemini,
   type PreparedScanPhoto,
-} from './geminiScanner';
-import { stripImageMetadata } from './imagePrivacy';
+} from './geminiScanner.js';
+import { stripImageMetadata } from './imagePrivacy.js';
 import {
   isValidUuid,
   sanitizeSupabaseErrorMessage,
   sanitizeText,
-} from './routeHelpers';
+} from './routeHelpers.js';
 import {
   checkAndRecordUserScanBurst,
   checkPharmacyDailyScanCap,
@@ -63,8 +63,8 @@ import {
   issueScanSessionToken,
   verifyScanSessionToken,
   type ScanSessionPayload,
-} from './scanSecurity';
-import { getSupabaseAdminClient } from './supabase';
+} from './scanSecurity.js';
+import { getSupabaseAdminClient } from './supabase.js';
 
 const ADD_BATCH_CONFIRM_KEYS: ReadonlySet<ScannedFieldKey> = new Set<ScannedFieldKey>([
   'batch_number',

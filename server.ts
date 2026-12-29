@@ -10,8 +10,8 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createApp } from './server/app';
-import { assertProductionSessionSecretIfRequired } from './server/sessionCookies';
+import { createApp } from './server/app.js';
+import { assertProductionSessionSecretIfRequired } from './server/sessionCookies.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

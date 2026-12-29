@@ -3,9 +3,9 @@
  * Zero framework or database dependencies so every rule is deterministically testable.
  */
 
-import { normalizeHttpUrl } from '../shared/siteUrl';
-import type { Capability, AuthenticatedActor } from './authz';
-import { authorizeCapability } from './authz';
+import { normalizeHttpUrl } from '../shared/siteUrl.js';
+import type { Capability, AuthenticatedActor } from './authz.js';
+import { authorizeCapability } from './authz.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;

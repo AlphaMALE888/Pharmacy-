@@ -21,7 +21,7 @@ import {
   SCANNED_FIELD_KEYS,
   type MedicineScanExtraction,
   type ScannedFieldKey,
-} from '../shared/medicineScanHelpers';
+} from '../shared/medicineScanHelpers.js';
 
 export const SCAN_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
 export const USER_SCAN_BURST_LIMIT = 10;

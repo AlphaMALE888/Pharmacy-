@@ -11,7 +11,7 @@ import {
   DEV_FALLBACK_FRONTEND_URL,
   resolveSiteUrl,
   type ResolvedSiteUrl,
-} from '../shared/siteUrl';
+} from '../shared/siteUrl.js';
 
 export interface ServerEnv {
   isProduction: boolean;

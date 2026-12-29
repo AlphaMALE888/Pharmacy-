@@ -14,16 +14,16 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import type { AuthenticatedActor, RoleAssignment, UserRole } from './authz';
-import { extractBearerToken } from './routeHelpers';
+import type { AuthenticatedActor, RoleAssignment, UserRole } from './authz.js';
+import { extractBearerToken } from './routeHelpers.js';
 import {
   clearSessionCookies,
   getSessionPayloadFromRequest,
   setSessionCookies,
   shouldRefreshSession,
   verifyCsrfForMutation,
-} from './sessionCookies';
-import { getSupabaseAdminClient, getSupabaseAnonClient } from './supabase';
+} from './sessionCookies.js';
+import { getSupabaseAdminClient, getSupabaseAnonClient } from './supabase.js';
 
 export interface AuthenticatedRequest extends Request {
   actor?: AuthenticatedActor;

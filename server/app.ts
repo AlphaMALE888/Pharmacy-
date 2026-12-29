@@ -5,7 +5,7 @@
  */
 
 import express, { type Express } from 'express';
-import { createApiRouter } from './httpRoutes';
+import { createApiRouter } from './httpRoutes.js';
 
 export function createApp(): Express {
   const app = express();

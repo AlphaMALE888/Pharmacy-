@@ -4,7 +4,7 @@
  * so location and camera metadata are removed before sending images to Gemini.
  */
 
-import { detectImageMimeType } from '../shared/pharmacyDetailsHelpers';
+import { detectImageMimeType } from '../shared/pharmacyDetailsHelpers.js';
 
 export interface StripMetadataResult {
   buffer: Buffer;

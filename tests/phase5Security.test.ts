@@ -232,3 +232,45 @@ describe('Phase 5 — display bug fixes', () => {
     assert.match(importModal, /possible duplicates are flagged and default to Skip/i);
   });
 });
+
+describe('Vercel ESM compatibility — explicit extensions on server-side relative imports', () => {
+  function collectTsFiles(dir: string): string[] {
+    const out: string[] = [];
+    if (!fs.existsSync(dir)) return out;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...collectTsFiles(full));
+      else if (/\.(ts|mts|js|mjs)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  }
+
+  it('uses explicit .js/.mjs/.cjs/.json extensions for every relative import/export in api/, server/, shared/, and server.ts', () => {
+    const files = [
+      ...collectTsFiles(path.join(ROOT, 'api')),
+      ...collectTsFiles(path.join(ROOT, 'server')),
+      ...collectTsFiles(path.join(ROOT, 'shared')),
+      path.join(ROOT, 'server.ts'),
+    ];
+    const importRe = /(?:from\s+|import\s*\(\s*|import\s+)['"](\.[^'"]+)['"]/g;
+    const violations: string[] = [];
+
+    for (const file of files) {
+      const src = fs.readFileSync(file, 'utf8');
+      let match: RegExpExecArray | null;
+      while ((match = importRe.exec(src)) !== null) {
+        const spec = match[1];
+        if (!/\.(js|mjs|cjs|json)$/.test(spec)) {
+          const line = src.slice(0, match.index).split('\n').length;
+          violations.push(`${path.relative(ROOT, file)}:${line} -> "${spec}"`);
+        }
+      }
+    }
+
+    assert.deepEqual(
+      violations,
+      [],
+      `Found server-side relative imports without explicit ESM file extension:\n${violations.join('\n')}`
+    );
+  });
+});

@@ -15,7 +15,7 @@ import {
   findPurchasePriceHeadersInCsv,
   normalizeExtractedRow,
   type ExtractedPriceListMedicine,
-} from '../shared/priceListImportHelpers';
+} from '../shared/priceListImportHelpers.js';
 
 export const PDF_EXTRACTOR_MODEL = 'gemini-3.5-flash-lite';
 // Budgeted for Vercel 60s maxDuration: 2 attempts × 25s = 50s worst case (+ headroom)

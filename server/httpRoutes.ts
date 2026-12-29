@@ -15,7 +15,7 @@ import {
   validateComplianceItemPatch,
   validatePharmacyCreatePayload,
   validatePharmacyProfilePatch,
-} from './authz';
+} from './authz.js';
 import {
   loadActorFromToken,
   optionalAuthenticatedActor,
@@ -23,13 +23,13 @@ import {
   requireAuthenticatedActor,
   resolveAuthenticatedSession,
   type AuthenticatedRequest,
-} from './authMiddleware';
-import { getServerEnv, resolveRequestSiteUrl } from './env';
+} from './authMiddleware.js';
+import { getServerEnv, resolveRequestSiteUrl } from './env.js';
 import {
   MAX_PUBLIC_SIGNED_URL_SECONDS,
   authorizePublicPriceListDownload,
   validateTenantStoragePath,
-} from './mediaAccess';
+} from './mediaAccess.js';
 import {
   computeCapabilitiesForPharmacy,
   extractBearerToken,
@@ -44,33 +44,33 @@ import {
   sanitizeSupabaseErrorMessage,
   sanitizeText,
   summarizeComplianceStatuses,
-} from './routeHelpers';
+} from './routeHelpers.js';
 import {
   clearSessionCookies,
   ensureCsrfCookie,
   getSessionPayloadFromRequest,
   setSessionCookies,
   verifyCsrfForMutation,
-} from './sessionCookies';
+} from './sessionCookies.js';
 import {
   validateOperatingHours,
   validateOptionalEmail,
   validateOptionalPhone,
-} from '../shared/pharmacyDetailsHelpers';
-import { sortComplianceItems } from '../shared/stockHelpers';
+} from '../shared/pharmacyDetailsHelpers.js';
+import { sortComplianceItems } from '../shared/stockHelpers.js';
 import {
   checkSupabaseReachability,
   getSupabaseAdminClient,
   getSupabaseAnonClient,
   getSupabaseUserClient,
   isClientSupabaseEnvConfigured,
-} from './supabase';
-import { registerStockRoutes } from './stockRoutes';
-import { registerMedicineScanRoutes } from './medicineScanRoutes';
-import { registerDetailsRoutes } from './detailsRoutes';
-import { registerQrAndPriceListRoutes } from './qrAndPriceListRoutes';
-import { registerPriceListImportRoutes } from './priceListImportRoutes';
-import { createSlidingWindowRateLimiter, getClientIpKey } from './rateLimiter';
+} from './supabase.js';
+import { registerStockRoutes } from './stockRoutes.js';
+import { registerMedicineScanRoutes } from './medicineScanRoutes.js';
+import { registerDetailsRoutes } from './detailsRoutes.js';
+import { registerQrAndPriceListRoutes } from './qrAndPriceListRoutes.js';
+import { registerPriceListImportRoutes } from './priceListImportRoutes.js';
+import { createSlidingWindowRateLimiter, getClientIpKey } from './rateLimiter.js';
 
 const loginIpLimiter = createSlidingWindowRateLimiter({
   limit: 10,

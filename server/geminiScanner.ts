@@ -15,7 +15,7 @@ import {
   normalizeScanExtraction,
   type AllowedScanMimeType,
   type MedicineScanExtraction,
-} from '../shared/medicineScanHelpers';
+} from '../shared/medicineScanHelpers.js';
 
 export const SCANNER_MODEL = 'gemini-3.5-flash-lite';
 // Budgeted for Vercel 60s maxDuration: 2 attempts × 25s = 50s worst case (+ headroom)
