@@ -163,14 +163,7 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
           <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-10">
             <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-10">
               <div className="animate-subtle-rise min-w-0 lg:col-span-6">
-                {localityLine && (
-                  <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-medium text-emerald shadow-xs">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-bright" aria-hidden="true" />
-                    {localityLine}
-                  </p>
-                )}
-
-                <h1 className="mt-2.5 font-display text-[clamp(2rem,4vw,3.35rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-accent [text-wrap:balance]">
+                <h1 className="font-display text-[clamp(2rem,4vw,3.35rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-accent [text-wrap:balance]">
                   <span>{headlineParts.lead}</span>
                   {headlineParts.accent && (
                     <>

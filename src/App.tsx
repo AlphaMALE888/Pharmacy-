@@ -1,32 +1,102 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AdminDashboardShell } from './components/AdminDashboardShell';
-import { AdminLoginView } from './components/AdminLoginView';
-import { PharmacyDisclosureView } from './components/PharmacyDisclosureView';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { PharmacyHomeView } from './components/PharmacyHomeView';
-import { PharmacyLicenceView } from './components/PharmacyLicenceView';
-import { PharmacyMedicinesView } from './components/PharmacyMedicinesView';
-import { PharmacyPharmacistView } from './components/PharmacyPharmacistView';
-import { SetupRequiredView } from './components/SetupRequiredView';
 import { ApiError, apiRequest, setCsrfToken } from './lib/api';
 import { StaffAuthProvider } from './lib/authContext';
-import { pickPrimaryPharmacy } from './lib/pharmacyDisplay';
 import { parsePathname, useLocation, useNavigate } from './lib/router';
 import type {
   AuthSessionProfile,
   HealthResponse,
   PublicPharmacyDetail,
-  PublicPharmacySummary,
 } from './types/portal';
+
+const AdminDashboardShell = lazy(() =>
+  import('./components/AdminDashboardShell').then((m) => ({ default: m.AdminDashboardShell }))
+);
+const AdminLoginView = lazy(() =>
+  import('./components/AdminLoginView').then((m) => ({ default: m.AdminLoginView }))
+);
+const SetupRequiredView = lazy(() =>
+  import('./components/SetupRequiredView').then((m) => ({ default: m.SetupRequiredView }))
+);
+const PharmacyDisclosureView = lazy(() =>
+  import('./components/PharmacyDisclosureView').then((m) => ({ default: m.PharmacyDisclosureView }))
+);
+const PharmacyLicenceView = lazy(() =>
+  import('./components/PharmacyLicenceView').then((m) => ({ default: m.PharmacyLicenceView }))
+);
+const PharmacyMedicinesView = lazy(() =>
+  import('./components/PharmacyMedicinesView').then((m) => ({ default: m.PharmacyMedicinesView }))
+);
+const PharmacyPharmacistView = lazy(() =>
+  import('./components/PharmacyPharmacistView').then((m) => ({ default: m.PharmacyPharmacistView }))
+);
+
+const PUBLIC_DETAIL_CACHE_TTL_MS = 120_000;
+
+function readCachedPublicDetail(key: string): PublicPharmacyDetail | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt?: number; detail?: PublicPharmacyDetail };
+    if (!parsed?.detail || typeof parsed.savedAt !== 'number') return null;
+    if (Date.now() - parsed.savedAt > PUBLIC_DETAIL_CACHE_TTL_MS) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return parsed.detail;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPublicDetail(key: string, detail: PublicPharmacyDetail | null): void {
+  try {
+    if (!detail) {
+      sessionStorage.removeItem(key);
+      return;
+    }
+    sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), detail }));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function PageLoadingFallback() {
+  return (
+    <main className="min-h-screen bg-canvas px-4 py-12 sm:px-6">
+      <div className="mx-auto max-w-[1200px]">
+        <div className="h-6 w-48 animate-pulse rounded bg-[#DCE8E1]" />
+        <div className="mt-10 grid gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <div className="h-12 w-full max-w-md animate-pulse rounded bg-[#DCE8E1]" />
+            <div className="h-5 w-80 max-w-full animate-pulse rounded bg-[#E8F1EC]" />
+            <div className="mt-6 h-11 w-full max-w-lg animate-pulse rounded bg-[#E8F1EC]" />
+          </div>
+          <div className="h-[340px] animate-pulse rounded-2xl bg-[#E5EFE9] lg:col-span-6" />
+        </div>
+      </div>
+    </main>
+  );
+}
 
 export default function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [checkingHealth, setCheckingHealth] = useState(true);
+  const route = parsePathname(pathname);
+  const activeSlug = route.kind === 'pharmacy' ? route.slug : null;
+  const activeQrCode = route.kind === 'qr' ? route.qrCode : null;
+  const isAdminRoute = route.kind === 'admin' || route.kind === 'admin_login';
 
-  const [primaryDetail, setPrimaryDetail] = useState<PublicPharmacyDetail | null>(null);
-  const [slugDetail, setSlugDetail] = useState<PublicPharmacyDetail | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+
+  const [primaryDetail, setPrimaryDetail] = useState<PublicPharmacyDetail | null>(() =>
+    readCachedPublicDetail('pdp_public_primary')
+  );
+  const [slugDetail, setSlugDetail] = useState<PublicPharmacyDetail | null>(() =>
+    activeSlug ? readCachedPublicDetail(`pdp_public_slug:${activeSlug}`) : null
+  );
   const [loadingPharmacy, setLoadingPharmacy] = useState(false);
   const [pharmacyError, setPharmacyError] = useState<string | null>(null);
 
@@ -35,11 +105,7 @@ export default function App() {
 
   // Session lives strictly in a server-managed HTTP-only cookie (never in JS or storage)
   const [profile, setProfile] = useState<AuthSessionProfile | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
-
-  const route = parsePathname(pathname);
-  const activeSlug = route.kind === 'pharmacy' ? route.slug : null;
-  const activeQrCode = route.kind === 'qr' ? route.qrCode : null;
+  const [checkingSession, setCheckingSession] = useState(isAdminRoute);
 
   const restoreSession = useCallback(async () => {
     setCheckingSession(true);
@@ -59,56 +125,71 @@ export default function App() {
     }
   }, []);
 
-  const loadHealthAndPrimary = useCallback(async () => {
+  const loadHealth = useCallback(async () => {
     setCheckingHealth(true);
-    setPharmacyError(null);
     try {
       const nextHealth = await apiRequest<HealthResponse>('/api/health');
       setHealth(nextHealth);
-
-      if (nextHealth.supabase.backendConfigured && nextHealth.supabase.schemaReady) {
-        setLoadingPharmacy(true);
-        try {
-          const dir = await apiRequest<{ configured: boolean; pharmacies: PublicPharmacySummary[] }>(
-            '/api/public/pharmacies'
-          );
-          const primary = pickPrimaryPharmacy(dir.pharmacies ?? []);
-          if (!primary) {
-            setPrimaryDetail(null);
-          } else {
-            const detail = await apiRequest<PublicPharmacyDetail>(
-              `/api/public/pharmacies/${encodeURIComponent(primary.slug)}`
-            );
-            setPrimaryDetail(detail);
-          }
-        } catch (err) {
-          setPharmacyError(
-            err instanceof ApiError ? err.message : 'Unable to load pharmacy details.'
-          );
-        } finally {
-          setLoadingPharmacy(false);
-        }
-      } else {
-        setPrimaryDetail(null);
-      }
+      return nextHealth;
     } catch {
       setHealth(null);
-      setPharmacyError('Unable to reach the server right now.');
+      return null;
     } finally {
       setCheckingHealth(false);
     }
   }, []);
 
+  const loadPrimaryPharmacy = useCallback(async () => {
+    const cached = readCachedPublicDetail('pdp_public_primary');
+    if (cached) {
+      setPrimaryDetail(cached);
+    } else {
+      setLoadingPharmacy(true);
+    }
+    setPharmacyError(null);
+    try {
+      const res = await apiRequest<{ configured: boolean; detail: PublicPharmacyDetail | null }>(
+        '/api/public/primary'
+      );
+      if (!res.configured) {
+        writeCachedPublicDetail('pdp_public_primary', null);
+        setPrimaryDetail(null);
+        await loadHealth();
+        return;
+      }
+      writeCachedPublicDetail('pdp_public_primary', res.detail);
+      setPrimaryDetail(res.detail);
+      if (!res.detail) {
+        await loadHealth();
+      }
+    } catch (err) {
+      if (!cached) {
+        setPharmacyError(
+          err instanceof ApiError ? err.message : 'Unable to load pharmacy details.'
+        );
+      }
+    } finally {
+      setLoadingPharmacy(false);
+    }
+  }, [loadHealth]);
+
   const loadPharmacyBySlug = useCallback(async (slug: string, isActive: () => boolean = () => true) => {
-    setLoadingPharmacy(true);
+    const cacheKey = `pdp_public_slug:${slug}`;
+    const cached = readCachedPublicDetail(cacheKey);
+    if (cached && isActive()) {
+      setSlugDetail(cached);
+    } else {
+      setLoadingPharmacy(true);
+    }
     setPharmacyError(null);
     try {
       const detail = await apiRequest<PublicPharmacyDetail>(
         `/api/public/pharmacies/${encodeURIComponent(slug)}`
       );
+      writeCachedPublicDetail(cacheKey, detail);
       if (isActive()) setSlugDetail(detail);
     } catch (err) {
-      if (isActive()) {
+      if (isActive() && !cached) {
         setSlugDetail(null);
         setPharmacyError(
           err instanceof ApiError ? err.message : 'Unable to load this pharmacy page.'
@@ -144,12 +225,25 @@ export default function App() {
   );
 
   useEffect(() => {
-    loadHealthAndPrimary();
+    if (isAdminRoute) {
+      loadHealth();
+      restoreSession();
+      return;
+    }
+    // Check session lazily in background on public routes for Staff sign-in link
     restoreSession();
-  }, [loadHealthAndPrimary, restoreSession]);
+  }, [isAdminRoute, loadHealth, restoreSession]);
 
-  // Keep session synchronized across tabs when user returns to this tab
   useEffect(() => {
+    if (isAdminRoute || activeSlug || activeQrCode || route.kind === 'not_found') {
+      return;
+    }
+    loadPrimaryPharmacy();
+  }, [isAdminRoute, activeSlug, activeQrCode, route.kind, loadPrimaryPharmacy]);
+
+  // Keep session synchronized across tabs when staff return to an admin tab
+  useEffect(() => {
+    if (!isAdminRoute) return;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         restoreSession();
@@ -159,7 +253,7 @@ export default function App() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [restoreSession]);
+  }, [isAdminRoute, restoreSession]);
 
   useEffect(() => {
     if (!activeSlug) {
@@ -227,13 +321,15 @@ export default function App() {
       );
     }
     return (
-      <AdminLoginView
-        health={health}
-        pharmacyName={primaryDetail?.profile.name ?? null}
-        onAuthenticated={(nextProfile) => {
-          setProfile(nextProfile);
-        }}
-      />
+      <Suspense fallback={<PageLoadingFallback />}>
+        <AdminLoginView
+          health={health}
+          pharmacyName={primaryDetail?.profile.name ?? null}
+          onAuthenticated={(nextProfile) => {
+            setProfile(nextProfile);
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -250,24 +346,28 @@ export default function App() {
       return null;
     }
     return (
-      <AdminDashboardShell
-        profile={profile}
-        health={health}
-        onProfileUpdated={setProfile}
-        onSignOut={handleSignOut}
-      />
+      <Suspense fallback={<PageLoadingFallback />}>
+        <AdminDashboardShell
+          profile={profile}
+          health={health}
+          onProfileUpdated={setProfile}
+          onSignOut={handleSignOut}
+        />
+      </Suspense>
     );
   }
 
   if (isSetupIncomplete) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6]">
-        <SetupRequiredView
-          health={health}
-          checking={checkingHealth}
-          onRetry={loadHealthAndPrimary}
-        />
-      </div>
+      <Suspense fallback={<PageLoadingFallback />}>
+        <div className="min-h-screen bg-[#FAF9F6]">
+          <SetupRequiredView
+            health={health}
+            checking={checkingHealth}
+            onRetry={loadPrimaryPharmacy}
+          />
+        </div>
+      </Suspense>
     );
   }
 
@@ -378,7 +478,7 @@ export default function App() {
               if (activeSlug) {
                 loadPharmacyBySlug(activeSlug);
               } else {
-                loadHealthAndPrimary();
+                loadPrimaryPharmacy();
               }
             }}
             className="inline-flex min-h-[42px] items-center rounded-md bg-[#143A2E] px-5 text-sm font-medium text-[#FAF9F6] hover:bg-[#0E2B22]"
@@ -417,18 +517,32 @@ export default function App() {
   if (route.subPage === 'medicines') {
     const initialQuery = new URLSearchParams(search).get('q') ?? '';
     publicContent = (
-      <PharmacyMedicinesView
-        data={activeDetail}
-        initialQuery={initialQuery}
-        isPrimary={isPrimaryPharmacy}
-      />
+      <Suspense fallback={<PageLoadingFallback />}>
+        <PharmacyMedicinesView
+          data={activeDetail}
+          initialQuery={initialQuery}
+          isPrimary={isPrimaryPharmacy}
+        />
+      </Suspense>
     );
   } else if (route.subPage === 'pharmacist') {
-    publicContent = <PharmacyPharmacistView data={activeDetail} isPrimary={isPrimaryPharmacy} />;
+    publicContent = (
+      <Suspense fallback={<PageLoadingFallback />}>
+        <PharmacyPharmacistView data={activeDetail} isPrimary={isPrimaryPharmacy} />
+      </Suspense>
+    );
   } else if (route.subPage === 'licence') {
-    publicContent = <PharmacyLicenceView data={activeDetail} isPrimary={isPrimaryPharmacy} />;
+    publicContent = (
+      <Suspense fallback={<PageLoadingFallback />}>
+        <PharmacyLicenceView data={activeDetail} isPrimary={isPrimaryPharmacy} />
+      </Suspense>
+    );
   } else if (route.subPage === 'disclosure') {
-    publicContent = <PharmacyDisclosureView data={activeDetail} isPrimary={isPrimaryPharmacy} />;
+    publicContent = (
+      <Suspense fallback={<PageLoadingFallback />}>
+        <PharmacyDisclosureView data={activeDetail} isPrimary={isPrimaryPharmacy} />
+      </Suspense>
+    );
   } else {
     publicContent = <PharmacyHomeView data={activeDetail} isPrimary={isPrimaryPharmacy} />;
   }

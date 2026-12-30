@@ -85,6 +85,104 @@ const publicEndpointLimiter = createSlidingWindowRateLimiter({
   windowMs: 60 * 1000, // 120 req / min per IP
 });
 
+const PUBLIC_CACHE_CONTROL = 'public, max-age=15, s-maxage=30, stale-while-revalidate=120';
+const PUBLIC_CACHE_TTL_MS = 15_000;
+
+interface PublicCacheEntry<T> {
+  expiresAt: number;
+  value: T;
+}
+
+const publicReadCache = new Map<string, PublicCacheEntry<unknown>>();
+
+function getCachedPublicValue<T>(key: string): T | null {
+  const entry = publicReadCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    publicReadCache.delete(key);
+    return null;
+  }
+  return entry.value as T;
+}
+
+function setCachedPublicValue<T>(key: string, value: T): T {
+  if (publicReadCache.size > 100) {
+    publicReadCache.clear();
+  }
+  publicReadCache.set(key, {
+    expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
+    value,
+  });
+  return value;
+}
+
+type AdminSupabase = NonNullable<ReturnType<typeof getSupabaseAdminClient>>;
+
+async function loadPublishedPharmacyDetailByProfile(
+  admin: AdminSupabase,
+  profile: Record<string, unknown>
+) {
+  const pharmacyId = profile.id as string;
+
+  const [licencesRes, pharmacistsRes, medicinesRes, priceListsRes, hospitalRes] =
+    await Promise.all([
+      admin
+        .from('public_drug_licences')
+        .select('id, licence_number, licence_type, issuing_authority, issued_date, expiry_date')
+        .eq('pharmacy_id', pharmacyId)
+        .order('licence_type', { ascending: true }),
+      admin
+        .from('public_pharmacists')
+        .select(
+          'id, full_name, registration_number, registration_council, designation, qualifications, professional_bio, photo_path, photo_captured_at, has_photo_consent, qualifications_verified, appointment_date, display_order'
+        )
+        .eq('pharmacy_id', pharmacyId)
+        .order('display_order', { ascending: true }),
+      admin
+        .from('public_medicines_latest')
+        .select(
+          'id, medicine_id, medicine_name, brand_name, generic_name, manufacturer_name, strength, dosage_form, category, pack_unit, mrp, availability_status, public_quantity, is_featured, image_path, stock_updated_at'
+        )
+        .eq('pharmacy_id', pharmacyId)
+        .order('is_featured', { ascending: false })
+        .order('medicine_name', { ascending: true }),
+      admin
+        .from('public_price_lists')
+        .select(
+          'id, title, source_name, has_document, file_mime_type, effective_date, published_at, premises_display_confirmed, premises_confirmed_at'
+        )
+        .eq('pharmacy_id', pharmacyId)
+        .order('effective_date', { ascending: false }),
+      profile.pharmacy_type === 'hospital' && profile.hospital_pricing_published === true
+        ? admin
+            .from('public_hospital_pricing')
+            .select('id, manufacturer_name, brand_name, generic_name, pack_unit, ptr, ptc, effective_date')
+            .eq('pharmacy_id', pharmacyId)
+            .order('generic_name', { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+  const subError =
+    licencesRes.error ||
+    pharmacistsRes.error ||
+    medicinesRes.error ||
+    priceListsRes.error ||
+    hospitalRes.error;
+
+  if (subError) {
+    return null;
+  }
+
+  return {
+    profile,
+    licences: licencesRes.data ?? [],
+    pharmacists: pharmacistsRes.data ?? [],
+    medicines: medicinesRes.data ?? [],
+    priceLists: priceListsRes.data ?? [],
+    hospitalPricing: hospitalRes.data ?? [],
+  };
+}
+
 export function createApiRouter(): Router {
   const router = Router();
 
@@ -385,6 +483,13 @@ export function createApiRouter(): Router {
       return;
     }
 
+    const cached = getCachedPublicValue<unknown[]>('directory');
+    if (cached) {
+      res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+      res.json({ configured: true, pharmacies: cached });
+      return;
+    }
+
     const { data, error } = await admin
       .from('public_pharmacy_profile')
       .select(
@@ -402,10 +507,69 @@ export function createApiRouter(): Router {
       return;
     }
 
+    const pharmacies = data ?? [];
+    setCachedPublicValue('directory', pharmacies);
+    res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
     res.json({
       configured: true,
-      pharmacies: data ?? [],
+      pharmacies,
     });
+  });
+
+  router.get('/public/primary', async (_req, res: Response) => {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      res.json({ configured: false, detail: null });
+      return;
+    }
+
+    const cached = getCachedPublicValue<Record<string, unknown> | null>('primary_detail');
+    if (cached !== null) {
+      res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+      res.json({ configured: true, detail: cached });
+      return;
+    }
+
+    const { data: profile, error: profileError } = await admin
+      .from('public_pharmacy_profile')
+      .select('*')
+      .order('is_primary', { ascending: false })
+      .order('name', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (profileError) {
+      res.status(503).json({
+        configured: true,
+        error: 'Unable to load published pharmacy details right now.',
+      });
+      return;
+    }
+
+    if (!profile) {
+      res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+      res.json({ configured: true, detail: null });
+      return;
+    }
+
+    const detail = await loadPublishedPharmacyDetailByProfile(
+      admin,
+      profile as Record<string, unknown>
+    );
+    if (!detail) {
+      res.status(503).json({
+        error: 'Unable to load complete pharmacy disclosure right now. Please try again.',
+      });
+      return;
+    }
+
+    const slug = typeof profile.slug === 'string' ? profile.slug : '';
+    setCachedPublicValue('primary_detail', detail);
+    if (slug) {
+      setCachedPublicValue(`slug:${slug}`, detail);
+    }
+    res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+    res.json({ configured: true, detail });
   });
 
   router.get('/public/qr/:code', async (req, res: Response) => {
@@ -437,6 +601,7 @@ export function createApiRouter(): Router {
       return;
     }
 
+    res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
     res.json({
       slug: data.slug,
       name: data.name,
@@ -458,6 +623,13 @@ export function createApiRouter(): Router {
     }
 
     const slug = normalizeSlug(rawSlug);
+    const cached = getCachedPublicValue<Record<string, unknown>>(`slug:${slug}`);
+    if (cached) {
+      res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+      res.json(cached);
+      return;
+    }
+
     const { data: profile, error: profileError } = await admin
       .from('public_pharmacy_profile')
       .select('*')
@@ -474,68 +646,20 @@ export function createApiRouter(): Router {
       return;
     }
 
-    const pharmacyId = profile.id as string;
-
-    const [licencesRes, pharmacistsRes, medicinesRes, priceListsRes, hospitalRes] =
-      await Promise.all([
-        admin
-          .from('public_drug_licences')
-          .select('id, licence_number, licence_type, issuing_authority, issued_date, expiry_date')
-          .eq('pharmacy_id', pharmacyId)
-          .order('licence_type', { ascending: true }),
-        admin
-          .from('public_pharmacists')
-          .select(
-            'id, full_name, registration_number, registration_council, designation, qualifications, professional_bio, photo_path, photo_captured_at, has_photo_consent, qualifications_verified, appointment_date, display_order'
-          )
-          .eq('pharmacy_id', pharmacyId)
-          .order('display_order', { ascending: true }),
-        admin
-          .from('public_medicines_latest')
-          .select(
-            'id, medicine_id, medicine_name, brand_name, generic_name, manufacturer_name, strength, dosage_form, category, pack_unit, mrp, availability_status, public_quantity, is_featured, image_path, stock_updated_at'
-          )
-          .eq('pharmacy_id', pharmacyId)
-          .order('is_featured', { ascending: false })
-          .order('medicine_name', { ascending: true }),
-        admin
-          .from('public_price_lists')
-          .select(
-            'id, title, source_name, has_document, file_mime_type, effective_date, published_at, premises_display_confirmed, premises_confirmed_at'
-          )
-          .eq('pharmacy_id', pharmacyId)
-          .order('effective_date', { ascending: false }),
-        profile.pharmacy_type === 'hospital' && profile.hospital_pricing_published === true
-          ? admin
-              .from('public_hospital_pricing')
-              .select('id, manufacturer_name, brand_name, generic_name, pack_unit, ptr, ptc, effective_date')
-              .eq('pharmacy_id', pharmacyId)
-              .order('generic_name', { ascending: true })
-          : Promise.resolve({ data: [], error: null }),
-      ]);
-
-    const subError =
-      licencesRes.error ||
-      pharmacistsRes.error ||
-      medicinesRes.error ||
-      priceListsRes.error ||
-      hospitalRes.error;
-
-    if (subError) {
+    const detail = await loadPublishedPharmacyDetailByProfile(
+      admin,
+      profile as Record<string, unknown>
+    );
+    if (!detail) {
       res.status(503).json({
         error: 'Unable to load complete pharmacy disclosure right now. Please try again.',
       });
       return;
     }
 
-    res.json({
-      profile,
-      licences: licencesRes.data ?? [],
-      pharmacists: pharmacistsRes.data ?? [],
-      medicines: medicinesRes.data ?? [],
-      priceLists: priceListsRes.data ?? [],
-      hospitalPricing: hospitalRes.data ?? [],
-    });
+    setCachedPublicValue(`slug:${slug}`, detail);
+    res.setHeader('Cache-Control', PUBLIC_CACHE_CONTROL);
+    res.json(detail);
   });
 
   // ---------------------------------------------------------------------------
