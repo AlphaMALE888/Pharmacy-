@@ -45,9 +45,7 @@ test('hero WebP image is saved locally under 250 KB and wired with required link
   assert.equal(/CapsuleShowcase3D|three|webglSupport/i.test(homeSrc), false);
   assert.match(homeSrc, /View medicines/);
   assert.match(homeSrc, /Call pharmacy/);
-  for (const label of ['Medicines', 'Pharmacist', 'Licence', 'Price list', 'Contact']) {
-    assert.match(homeSrc, new RegExp(`label:\\s*'${label}'`), `Missing quick card: ${label}`);
-  }
+  assert.equal(/Quick pharmacy links|quickCards/.test(homeSrc), false);
   for (const banned of [
     /100%\s*genuine/i,
     /24\/7/i,

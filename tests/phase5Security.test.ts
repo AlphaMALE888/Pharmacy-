@@ -105,7 +105,9 @@ describe('Phase 5 — server security hardening wiring', () => {
       vercelConfig.rewrites.some((r) => r.source === '/(.*)' && r.destination === '/index.html')
     );
     assert.ok(
-      vercelConfig.headers[0]?.headers.some((h) => h.key === 'X-Content-Type-Options')
+      vercelConfig.headers
+        .find((r) => r.source === '/(.*)')
+        ?.headers.some((h) => h.key === 'X-Content-Type-Options')
     );
 
     // Client IP priority on Vercel

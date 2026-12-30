@@ -25,6 +25,7 @@ import {
 import { useNavigate } from '../lib/router';
 import { AdminActivityPanel } from './AdminActivityPanel';
 import { AdminCompliancePanel } from './AdminCompliancePanel';
+import { AdminInstallButton } from './AdminInstallButton';
 import { AdminLicencesPanel } from './AdminLicencesPanel';
 import { AdminMedicinesPanel } from './AdminMedicinesPanel';
 import { AdminPharmacistsPanel } from './AdminPharmacistsPanel';
@@ -295,10 +296,11 @@ export function AdminDashboardShell({
         <p className="truncate text-xs text-[#606F66]">
           {roleSummary} · {profile.user.email}
         </p>
+        <AdminInstallButton />
         <button
           type="button"
           onClick={onSignOut}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#CBC8BC] bg-white px-3 py-2 text-xs font-medium text-[#17211C] transition-colors hover:bg-[#F3F1EA]"
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#CBC8BC] bg-white px-3 py-2 text-xs font-medium text-[#17211C] transition-colors hover:bg-[#F3F1EA]"
         >
           <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           Sign out

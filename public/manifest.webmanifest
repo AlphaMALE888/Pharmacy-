@@ -1,0 +1,32 @@
+{
+  "id": "/admin",
+  "name": "Pharmacy Staff Workspace",
+  "short_name": "Pharmacy Admin",
+  "description": "Manage pharmacy details, medicines, stock updates, licences, and price lists.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7FAF8",
+  "theme_color": "#0C3B2E",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

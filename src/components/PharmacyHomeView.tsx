@@ -7,10 +7,7 @@ import {
   MapPin,
   Navigation,
   Phone,
-  Pill,
   Search,
-  ShieldCheck,
-  UserCheck,
 } from 'lucide-react';
 import heroPharmacyImg from '../assets/images/hero-pharmacy.webp';
 import { ApiError, apiRequest, formatAvailabilityLabel, formatShortDate } from '../lib/api';
@@ -114,55 +111,6 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
     const trimmed = query.trim();
     navigate(trimmed ? `${medicinesPath}?q=${encodeURIComponent(trimmed)}` : medicinesPath);
   };
-
-  const handleCardNavigate = (href: string) => {
-    if (href.startsWith('#')) {
-      document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
-    navigate(href);
-  };
-
-  const quickCards = useMemo(
-    () => [
-      {
-        id: 'medicines',
-        label: 'Medicines',
-        subtitle: 'Search stock',
-        href: medicinesPath,
-        icon: Pill,
-      },
-      {
-        id: 'pharmacist',
-        label: 'Pharmacist',
-        subtitle: 'Team details',
-        href: pharmacistPath,
-        icon: UserCheck,
-      },
-      {
-        id: 'licence',
-        label: 'Licence',
-        subtitle: 'Drug licence',
-        href: licencePath,
-        icon: ShieldCheck,
-      },
-      {
-        id: 'price-list',
-        label: 'Price list',
-        subtitle: priceLists.length > 0 ? 'Price lists' : 'Full summary',
-        href: priceLists.length > 0 ? '#price-lists' : disclosurePath,
-        icon: FileText,
-      },
-      {
-        id: 'contact',
-        label: 'Contact',
-        subtitle: 'Phone & hours',
-        href: '#visit',
-        icon: Phone,
-      },
-    ],
-    [medicinesPath, pharmacistPath, licencePath, disclosurePath, priceLists.length]
-  );
 
   const handlePriceListDownload = async (priceListId: string) => {
     setDownloadingId(priceListId);
@@ -299,41 +247,6 @@ export function PharmacyHomeView({ data, isPrimary = false }: PharmacyHomeViewPr
                 </div>
               </div>
             </div>
-
-            {/* Quick-access icon cards linking strictly to existing pages/sections */}
-            <nav
-              aria-label="Quick pharmacy links"
-              className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:mt-8 lg:grid-cols-5"
-            >
-              {quickCards.map((card, idx) => {
-                const Icon = card.icon;
-                return (
-                  <a
-                    key={card.id}
-                    href={card.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleCardNavigate(card.href);
-                    }}
-                    className={`card-shadow group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald/45 hover:bg-accent-soft/45 ${
-                      idx === quickCards.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                    }`}
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-emerald transition-colors group-hover:bg-emerald group-hover:text-white">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-accent">
-                        {card.label}
-                      </span>
-                      <span className="block truncate text-xs text-ink-subtle">
-                        {card.subtitle}
-                      </span>
-                    </span>
-                  </a>
-                );
-              })}
-            </nav>
           </div>
         </section>
 
